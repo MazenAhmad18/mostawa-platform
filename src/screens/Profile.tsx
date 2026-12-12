@@ -188,7 +188,7 @@ export function Profile() {
                     <button type="button" className="ms-btn ms-btn--soft ms-btn--block ms-btn--sm" onClick={savePassword}>
                         <Icon name="key" size={15} /> تحديث كلمة المرور
                     </button>
-                    <div className="ms-muted ms-small ms-photo__note">كلمة المرور بتتخزن في بيانات النسخة التجريبية على الجهاز فقط.</div>
+                    <div className="ms-muted ms-small ms-photo__note">كلمة المرور محفوظة على السيرفر كبصمة مشفّرة (scrypt مع مفتاح عشوائي لكل حساب) — مفيش حد، ولا المعلم، يقدر يقرأها أو يعرضها.</div>
                 </div>
             </aside>
         </div>
