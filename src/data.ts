@@ -106,10 +106,10 @@ type SeedStudent = {
 
 const seedStudents: SeedStudent[] = [
     { id: 'u-mazen', name: 'مازن أحمد', email: 'mazen.ahmad@std.asu.edu.eg', studentNo: '20240123', status: 'active', requestedDaysAgo: 40 },
-    { id: 'u-sara', name: 'اسراء محمد', email: 'sara.mahmoud@std.asu.edu.eg', studentNo: '20240211', status: 'active', requestedDaysAgo: 39 },
-    { id: 'u-ahmed', name: 'يوسف السيد', email: 'ahmed.samir@std.asu.edu.eg', studentNo: '20240227', status: 'active', requestedDaysAgo: 38 },
-    { id: 'u-menna', name: 'يوسف فؤاد', email: 'menna.adel@std.asu.edu.eg', studentNo: '20240233', status: 'active', requestedDaysAgo: 38 },
-    { id: 'u-karim', name: 'مرام حسين', email: 'karim.fouad@std.asu.edu.eg', studentNo: '20240240', status: 'active', requestedDaysAgo: 37 },
+    { id: 'u-sara', name: 'اسراء محمد', email: 'esraa.mohamed@std.asu.edu.eg', studentNo: '20240211', status: 'active', requestedDaysAgo: 39 },
+    { id: 'u-ahmed', name: 'يوسف السيد', email: 'youssef.elsayed@std.asu.edu.eg', studentNo: '20240227', status: 'active', requestedDaysAgo: 38 },
+    { id: 'u-menna', name: 'يوسف فؤاد', email: 'youssef.fouad@std.asu.edu.eg', studentNo: '20240233', status: 'active', requestedDaysAgo: 38 },
+    { id: 'u-karim', name: 'مرام حسين', email: 'maram.hussein@std.asu.edu.eg', studentNo: '20240240', status: 'active', requestedDaysAgo: 37 },
     { id: 'u-nourhan', name: 'نورهان حسن', email: 'nourhan.hassan@std.asu.edu.eg', studentNo: '20240311', status: 'pending', requestedDaysAgo: 1 },
     { id: 'u-omar', name: 'عمر خالد', email: 'omar.khaled@std.asu.edu.eg', studentNo: '20240318', status: 'pending', requestedDaysAgo: 1 },
     { id: 'u-heba', name: 'هبة الله سيد', email: 'heba.sayed@std.asu.edu.eg', studentNo: '20240322', status: 'pending', requestedDaysAgo: 2 },

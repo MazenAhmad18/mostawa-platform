@@ -90,10 +90,10 @@ const teacher = {
 };
 const seedStudents = [
   { id: "u-mazen", name: "\u0645\u0627\u0632\u0646 \u0623\u062D\u0645\u062F", email: "mazen.ahmad@std.asu.edu.eg", studentNo: "20240123", status: "active", requestedDaysAgo: 40 },
-  { id: "u-sara", name: "\u0627\u0633\u0631\u0627\u0621 \u0645\u062D\u0645\u062F", email: "sara.mahmoud@std.asu.edu.eg", studentNo: "20240211", status: "active", requestedDaysAgo: 39 },
-  { id: "u-ahmed", name: "\u064A\u0648\u0633\u0641 \u0627\u0644\u0633\u064A\u062F", email: "ahmed.samir@std.asu.edu.eg", studentNo: "20240227", status: "active", requestedDaysAgo: 38 },
-  { id: "u-menna", name: "\u064A\u0648\u0633\u0641 \u0641\u0624\u0627\u062F", email: "menna.adel@std.asu.edu.eg", studentNo: "20240233", status: "active", requestedDaysAgo: 38 },
-  { id: "u-karim", name: "\u0645\u0631\u0627\u0645 \u062D\u0633\u064A\u0646", email: "karim.fouad@std.asu.edu.eg", studentNo: "20240240", status: "active", requestedDaysAgo: 37 },
+  { id: "u-sara", name: "\u0627\u0633\u0631\u0627\u0621 \u0645\u062D\u0645\u062F", email: "esraa.mohamed@std.asu.edu.eg", studentNo: "20240211", status: "active", requestedDaysAgo: 39 },
+  { id: "u-ahmed", name: "\u064A\u0648\u0633\u0641 \u0627\u0644\u0633\u064A\u062F", email: "youssef.elsayed@std.asu.edu.eg", studentNo: "20240227", status: "active", requestedDaysAgo: 38 },
+  { id: "u-menna", name: "\u064A\u0648\u0633\u0641 \u0641\u0624\u0627\u062F", email: "youssef.fouad@std.asu.edu.eg", studentNo: "20240233", status: "active", requestedDaysAgo: 38 },
+  { id: "u-karim", name: "\u0645\u0631\u0627\u0645 \u062D\u0633\u064A\u0646", email: "maram.hussein@std.asu.edu.eg", studentNo: "20240240", status: "active", requestedDaysAgo: 37 },
   { id: "u-nourhan", name: "\u0646\u0648\u0631\u0647\u0627\u0646 \u062D\u0633\u0646", email: "nourhan.hassan@std.asu.edu.eg", studentNo: "20240311", status: "pending", requestedDaysAgo: 1 },
   { id: "u-omar", name: "\u0639\u0645\u0631 \u062E\u0627\u0644\u062F", email: "omar.khaled@std.asu.edu.eg", studentNo: "20240318", status: "pending", requestedDaysAgo: 1 },
   { id: "u-heba", name: "\u0647\u0628\u0629 \u0627\u0644\u0644\u0647 \u0633\u064A\u062F", email: "heba.sayed@std.asu.edu.eg", studentNo: "20240322", status: "pending", requestedDaysAgo: 2 },
