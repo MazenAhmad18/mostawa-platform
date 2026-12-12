@@ -89,7 +89,7 @@ export const questions: Question[] = quizzes.flatMap((quiz) =>
 
 const teacher: User = {
     id: 'u-teacher',
-    name: 'د. مسعد',
+    name: 'د. محمد مسعد',
     email: 'mosad@std.asu.edu.eg',
     password: 'mostawa2026',
     role: 'teacher',
@@ -139,7 +139,7 @@ export const enrollments: Enrollment[] = seedStudents.map((student) => ({
     status: student.status === 'active' ? 'approved' : student.status === 'rejected' ? 'rejected' : 'pending',
     requestedAt: daysAgo(student.requestedDaysAgo),
     decidedAt: student.status === 'active' ? daysAgo(student.requestedDaysAgo - 0.5) : undefined,
-    decidedBy: student.status === 'active' ? 'د. مسعد' : undefined,
+    decidedBy: student.status === 'active' ? 'د. محمد مسعد' : undefined,
     decisionNote: student.note,
 }));
 

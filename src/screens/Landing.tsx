@@ -148,7 +148,7 @@ export function Landing() {
             <div className="ms-team__grid">
                 <article className="ms-team__card ms-team__card--lead">
                     <div className="ms-team__role">إشراف</div>
-                    <div className="ms-team__name">د. مسعد</div>
+                    <div className="ms-team__name">د. محمد مسعد</div>
                     <div className="ms-team__meta">مشرف المشروع · قسم تكنولوجيا التعليم</div>
                 </article>
                 {['مازن أحمد', 'يوسف السيد', 'مرام حسين', 'اسراء محمد', 'يوسف فؤاد'].map((name) => <article className="ms-team__card" key={name}>
