@@ -1,0 +1,117 @@
+import React, { useState } from 'react';
+import { Link } from '../../components/nav';
+import { useStore } from '../store';
+import { demoCredentials } from '../data';
+import { Icon, Logo, PasswordInput } from '../ui';
+
+export function Login() {
+    const { state, login } = useStore();
+    const [role, setRole] = useState<'student' | 'teacher'>('student');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState<string | null>(null);
+    const [pending, setPending] = useState(false);
+
+    if (state.sessionUserId) {
+        const user = state.users.find((item) => item.id === state.sessionUserId);
+        return <div className="ms-page ms-page--narrow">
+            <div className="ms-card ms-card--center">
+                <h2 className="ms-h2">أنت مسجّل الدخول بالفعل</h2>
+                <p className="ms-muted">الحساب: {user?.name}</p>
+                <Link to={user?.role === 'teacher' ? '/teacher' : '/student'} className="ms-btn ms-btn--primary">الدخول إلى اللوحة</Link>
+            </div>
+        </div>;
+    }
+
+    const submit = async () => {
+        setError(null);
+        setPending(false);
+        const result = await login(email, password, role);
+        if (!result.ok) {
+            setError(result.error || 'تعذّر تسجيل الدخول');
+            setPending(result.status === 'pending');
+        }
+    };
+
+    const fill = (kind: 'student' | 'teacher') => {
+        setRole(kind);
+        setEmail(demoCredentials[kind].email);
+        setPassword(demoCredentials[kind].password);
+        setError(null);
+        setPending(false);
+    };
+
+    return <div className="ms-page ms-page--auth">
+        <div className="ms-auth">
+            <div className="ms-auth__card" onKeyDown={(event) => { if (event.key === 'Enter') submit(); }}>
+                <div className="ms-auth__card-head">
+                    <Logo size={34} />
+                    <div>
+                        <h1 className="ms-h2">تسجيل الدخول</h1>
+                        <p className="ms-muted ms-small">أهلاً بيك، سجّل دخولك كمتابعة</p>
+                    </div>
+                </div>
+
+                <div className="ms-tabs" role="tablist">
+                    <button type="button" role="tab" aria-selected={role === 'student'} className={role === 'student' ? 'is-active' : ''} onClick={() => setRole('student')}>طالب</button>
+                    <button type="button" role="tab" aria-selected={role === 'teacher'} className={role === 'teacher' ? 'is-active' : ''} onClick={() => setRole('teacher')}>معلم</button>
+                </div>
+
+                <label className="ms-field">
+                    <span>البريد الإلكتروني</span>
+                    <div className="ms-field__box">
+                        <Icon name="mail" size={16} />
+                        <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@std.asu.edu.eg" autoComplete="email" dir="ltr" />
+                    </div>
+                </label>
+
+                <label className="ms-field">
+                    <span>كلمة المرور</span>
+                    <div className="ms-field__box">
+                        <Icon name="key" size={16} />
+                        <PasswordInput label="كلمة المرور" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" autoComplete="current-password" />
+                    </div>
+                </label>
+
+                <div className="ms-row-between">
+                    <label className="ms-check"><input type="checkbox" defaultChecked /> تذكرني ٣٠ يوماً</label>
+                    <span className="ms-muted ms-small">نسيت كلمة المرور؟ كلّم معلم المقرر</span>
+                </div>
+
+                {error ? <div className={`ms-alert ms-alert--${pending ? 'amber' : 'red'}`}>
+                    <Icon name={pending ? 'clock' : 'alert'} size={16} />
+                    <span>{error}{pending ? ' — كلّم معلم المقرر لمراجعة طلبك.' : ''}</span>
+                </div> : null}
+
+                <button type="button" className="ms-btn ms-btn--primary ms-btn--block" onClick={submit}>دخول</button>
+
+                <div className="ms-note">
+                    <Icon name="alert" size={15} />
+                    <span>الحساب الجديد لا يعمل قبل موافقة المعلم. لو لسه مسجّل، استنى لحد ما يتم تفعيل حسابك.</span>
+                </div>
+                <div className="ms-auth__foot">مفيش عندك حساب؟ <Link to="/register">إنشاء حساب جديد</Link></div>
+            </div>
+            <div className="ms-auth__side">
+                <div className="ms-eyebrow">مفتاح الدخول</div>
+                <h2 className="ms-h2">حساب الطالب وحساب المعلم</h2>
+                <p className="ms-muted">كل دور بيدخل على واجهة مختلفة، والمحتوى اللي يشوفه بيتحدد من دوره في قاعدة البيانات.</p>
+                <ul className="ms-list">
+                    <li><Icon name="user" size={16} /> الطالب: يدرس الدروس، يدخل الاختبارات بالترتيب، ويشوف تقرير نقاط ضعفه.</li>
+                    <li><Icon name="shield" size={16} /> المعلم: يوافق على طلبات الالتحاق، ويتابع أداء المجموعة والتقارير.</li>
+                    <li><Icon name="lock" size={16} /> الحساب الجديد ما بيفتحش قبل موافقة المعلم.</li>
+                </ul>
+                <div className="ms-auth__demo">
+                    <div className="ms-auth__demo-title">حسابات التجربة</div>
+                    <button type="button" className="ms-demo-btn" onClick={() => fill('student')}>
+                        <Icon name="user" size={15} /> طالب: {demoCredentials.student.email}
+                    </button>
+                    <button type="button" className="ms-demo-btn" onClick={() => fill('teacher')}>
+                        <Icon name="shield" size={15} /> معلم: {demoCredentials.teacher.email}
+                    </button>
+                    <div className="ms-auth__demo-note">كلمة المرور للجميع: {demoCredentials.student.password}</div>
+                </div>
+            </div>
+
+        </div>
+    </div>;
+}

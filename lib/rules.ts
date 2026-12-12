@@ -1,0 +1,408 @@
+import crypto from 'node:crypto';
+import { query, tx } from './db';
+import { HttpError } from './http';
+import { hashPassword, verifyPassword, type SessionUser } from './auth';
+import { loadModel, type Model } from './model';
+import { allowedAttempts, quizState, syncCatalog, validateRegistration } from '@/src/logic';
+import type { Question, Quiz } from '@/src/types';
+
+const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+
+// The catalog helpers in src/logic.ts are the same ones the UI renders from. The server
+// loads the catalogue from the database and runs the exact same functions before it writes,
+// so a client cannot talk its way past a rule the screen would have enforced.
+async function modelWithCatalog(): Promise<Model> {
+    const model = await loadModel();
+    syncCatalog(model.quizzes, model.questions);
+    return model;
+}
+
+async function audit(actorId: string | null, action: string, detail: Record<string, unknown>) {
+    try {
+        await query('insert into audit_log (id, actor_id, action, detail) values ($1,$2,$3,$4)',
+            [newId('log'), actorId, action, JSON.stringify(detail)]);
+    } catch {
+        /* auditing must never break the request */
+    }
+}
+
+const submittedCount = (model: Model, studentId: string, quizId: string) =>
+    model.attempts.filter((attempt) => attempt.studentId === studentId && attempt.quizId === quizId && attempt.status === 'submitted').length;
+
+/* ------------------------------- accounts ------------------------------- */
+
+export type RegisterInput = { name: string; email: string; password: string; studentNo: string; phone: string };
+
+export async function registerAccount(input: RegisterInput) {
+    const model = await modelWithCatalog();
+    const errors = validateRegistration(model, { ...input, confirm: input.password, terms: true });
+    if (Object.keys(errors).length) throw new HttpError(422, 'راجع الحقول المطلوبة', 'validation', { errors });
+
+    const course = (await query<{ id: string }>('select id from courses order by id limit 1')).rows[0];
+    if (!course) throw new HttpError(500, 'مفيش مقرر مُعد على السيرفر');
+
+    const id = newId('u');
+    const now = new Date().toISOString();
+    await tx(async (q) => {
+        await q(`insert into users (id, name, email, password_hash, role, student_no, phone, status, created_at)
+                 values ($1,$2,$3,$4,'student',$5,$6,'pending',$7)`,
+            [id, input.name.trim(), input.email.trim().toLowerCase(), hashPassword(input.password),
+             input.studentNo.trim(), input.phone.trim() || null, now]);
+        await q(`insert into enrollments (id, student_id, course_id, status, requested_at)
+                 values ($1,$2,$3,'pending',$4)`, [newId('e'), id, course.id, now]);
+    });
+    await audit(id, 'register', { email: input.email.trim().toLowerCase() });
+    return { id };
+}
+
+export async function loginAccount(email: string, password: string, role: 'student' | 'teacher') {
+    const { rows } = await query<any>('select * from users where lower(email) = lower($1)', [email.trim()]);
+    const user = rows[0];
+    if (!user || user.role !== role || !verifyPassword(password, user.password_hash)) {
+        throw new HttpError(401, 'البريد الإلكتروني أو كلمة المرور غير صحيحة');
+    }
+    if (user.role === 'student' && user.status === 'pending') {
+        throw new HttpError(403, 'حسابك بانتظار موافقة المعلم، لا يمكن الدخول الآن', 'pending', { status: 'pending' });
+    }
+    if (user.role === 'student' && user.status === 'rejected') {
+        throw new HttpError(403, 'تم رفض طلب التسجيل، راجع معلم المقرر', 'rejected', { status: 'rejected' });
+    }
+    await audit(user.id, 'login', { role });
+    return { id: user.id as string, name: user.name as string };
+}
+
+export async function changePassword(userId: string, current: string, next: string, keepTokenHash?: string) {
+    const { rows } = await query<any>('select password_hash from users where id = $1', [userId]);
+    if (!rows[0]) throw new HttpError(404, 'الحساب مش موجود');
+    if (!verifyPassword(current, rows[0].password_hash)) throw new HttpError(400, 'كلمة المرور الحالية غير صحيحة');
+    if (!next || next.length < 8 || !/[0-9]/.test(next) || !/[a-zA-Z]/.test(next)) {
+        throw new HttpError(400, 'كلمة المرور الجديدة لازم تكون ٨ أحرف على الأقل وفيها حرف ورقم');
+    }
+    if (next === current) throw new HttpError(400, 'كلمة المرور الجديدة لازم تختلف عن الحالية');
+    await query('update users set password_hash = $2 where id = $1', [userId, hashPassword(next)]);
+    // Sign out every other device; the session that made the change keeps working.
+    if (keepTokenHash) {
+        await query('delete from sessions where user_id = $1 and token_hash <> $2', [userId, keepTokenHash]);
+    } else {
+        await query('delete from sessions where user_id = $1', [userId]);
+    }
+    await audit(userId, 'password_change', {});
+}
+
+export async function updateProfile(userId: string, patch: Record<string, unknown>) {
+    const model = await modelWithCatalog();
+    const user = model.users.find((item) => item.id === userId);
+    if (!user) throw new HttpError(404, 'الحساب مش موجود');
+
+    if (typeof patch.photo === 'string' || patch.photo === null) {
+        const photo = patch.photo as string | null;
+        if (photo !== null) {
+            if (!/^data:image\/(jpeg|png|webp);base64,/.test(photo)) throw new HttpError(400, 'صيغة الصورة غير مدعومة');
+            if (photo.length > 400_000) throw new HttpError(400, 'الصورة كبيرة. اختار صورة أصغر.');
+        }
+        await query('update users set photo = $2 where id = $1', [userId, photo]);
+    }
+
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    const push = (column: string, value: unknown) => { values.push(value); fields.push(`${column} = $${values.length}`); };
+
+    if (typeof patch.name === 'string') {
+        const name = patch.name.trim();
+        if (!name) throw new HttpError(400, 'الاسم مطلوب');
+        if (name.replace(/\s/g, '').length < 3) throw new HttpError(400, 'الاسم لازم يكون ٣ أحرف على الأقل');
+        if (!/^[\u0600-\u06FFa-zA-Z\s]+$/.test(name)) throw new HttpError(400, 'الاسم حروف فقط بدون أرقام');
+        push('name', name);
+    }
+    if (typeof patch.phone === 'string') {
+        const phone = patch.phone.trim();
+        if (phone && !/^[0-9]{10,15}$/.test(phone)) throw new HttpError(400, 'رقم الهاتف أرقام فقط، من ١٠ إلى ١٥ رقماً');
+        push('phone', phone || null);
+    }
+    if (typeof patch.studentNo === 'string' && user.role === 'student') {
+        const studentNo = patch.studentNo.trim();
+        if (!/^[0-9]{6,15}$/.test(studentNo)) throw new HttpError(400, 'الرقم الجامعي أرقام فقط (٦ إلى ١٥ رقماً)');
+        const taken = model.users.some((item) => item.id !== userId && item.studentNo === studentNo);
+        if (taken) throw new HttpError(409, 'الرقم الجامعي مسجل لحساب تاني');
+        push('student_no', studentNo);
+    }
+    if (typeof patch.group === 'string' && user.role === 'student') push('group_name', patch.group.trim() || null);
+    if (typeof patch.title === 'string' && user.role === 'teacher') push('title', patch.title.trim() || null);
+    if (typeof patch.department === 'string' && user.role === 'teacher') push('department', patch.department.trim() || null);
+
+    if (fields.length) {
+        values.push(userId);
+        await query(`update users set ${fields.join(', ')} where id = $${values.length}`, values);
+    }
+    await audit(userId, 'profile_update', { fields: fields.length });
+}
+
+/* ------------------------------- attempts ------------------------------- */
+
+export async function startAttempt(user: SessionUser, quizId: string, restart: boolean): Promise<string> {
+    if (user.role !== 'student') throw new HttpError(403, 'ده إجراء للطلاب فقط');
+    if (user.status !== 'active') throw new HttpError(403, 'حسابك مش مُفعّل لسه');
+
+    const model = await modelWithCatalog();
+    const enrolled = model.enrollments.some((enrollment) => enrollment.studentId === user.id && enrollment.status === 'approved');
+    if (!enrolled) throw new HttpError(403, 'مش مسجّل في المقرر');
+
+    const quiz = model.quizzes.find((item) => item.id === quizId && item.published);
+    if (!quiz) throw new HttpError(404, 'الاختبار غير متاح');
+    const questions = model.questions.filter((question) => question.quizId === quizId);
+    if (!questions.length) throw new HttpError(409, 'الاختبار مفيهوش أسئلة منشورة');
+
+    const open = model.attempts.find((attempt) => attempt.studentId === user.id && attempt.quizId === quizId && attempt.status === 'in_progress');
+    if (open) {
+        if (!restart) return open.id;
+        await query('delete from attempts where id = $1 and status = $2', [open.id, 'in_progress']);
+        model.attempts = model.attempts.filter((attempt) => attempt.id !== open.id);
+    }
+
+    const state = quizState(model, user.id, quizId);
+    if (state === 'locked') throw new HttpError(409, 'الاختبار مقفول لحد ما تجتاز الاختبار اللي قبله');
+    if (state === 'passed') throw new HttpError(409, 'انت اجتزت الاختبار ده بالفعل');
+
+    const allowed = allowedAttempts(model, user.id, quizId);
+    const used = submittedCount(model, user.id, quizId);
+    if (used >= allowed) throw new HttpError(409, 'استفدت كل المحاولات المسموحة في الاختبار ده');
+
+    const { rows } = await query<{ next: number }>(
+        'select coalesce(max(attempt_no), 0) + 1 as next from attempts where student_id = $1 and quiz_id = $2',
+        [user.id, quizId]
+    );
+    const id = newId('a');
+    try {
+        await query('insert into attempts (id, student_id, quiz_id, attempt_no) values ($1,$2,$3,$4)',
+            [id, user.id, quizId, rows[0].next]);
+    } catch (error) {
+        // A simultaneous start already opened one: use it instead of failing.
+        const again = (await query<{ id: string }>(
+            "select id from attempts where student_id = $1 and quiz_id = $2 and status = 'in_progress'", [user.id, quizId])).rows[0];
+        if (again) return again.id;
+        throw error;
+    }
+    await audit(user.id, 'attempt_start', { quizId, attemptId: id });
+    return id;
+}
+
+function snapshotOf(questions: Question[]) {
+    return { questions: questions.map((question) => ({
+        id: question.id, quizId: question.quizId, lessonId: question.lessonId, topic: question.topic,
+        text: question.text, explanation: question.explanation, options: question.options,
+        correctOptionId: question.correctOptionId,
+    })) };
+}
+
+export async function finalizeAttempt(attemptId: string, auto: boolean) {
+    const model = await modelWithCatalog();
+    const attempt = model.attempts.find((item) => item.id === attemptId);
+    if (!attempt) throw new HttpError(404, 'المحاولة مش موجودة');
+    const quiz = model.quizzes.find((item) => item.id === attempt.quizId);
+    if (!quiz) throw new HttpError(404, 'الاختبار مش موجود');
+
+    const questions = model.questions.filter((question) => question.quizId === attempt.quizId);
+    const answers = attempt.answers;
+    const total = questions.length || 1;
+    const correct = answers.filter((answer) => answer.correct).length;
+    const score = Math.round((correct / total) * 100);
+    const passed = score >= quiz.passScore;
+    const started = new Date(attempt.startedAt).getTime();
+    const limitSec = quiz.timeLimitMin * 60;
+    const elapsed = Math.round(((auto ? started + limitSec * 1000 : Date.now()) - started) / 1000);
+    const durationSec = Math.max(0, Math.min(limitSec, elapsed));
+
+    const { rows } = await query<{ id: string }>(
+        `update attempts
+            set status = 'submitted', submitted_at = now(), score = $2, passed = $3,
+                duration_sec = $4, auto_submitted = $5, snapshot = $6
+          where id = $1 and status = 'in_progress'
+          returning id`,
+        [attemptId, score, passed, durationSec, auto, JSON.stringify(snapshotOf(questions))]
+    );
+    if (!rows.length) throw new HttpError(409, 'المحاولة دي اتسلّمت بالفعل');
+    await audit(attempt.studentId, 'attempt_submit', { attemptId, score, passed, auto });
+    return { attemptId, score, passed, correct, total };
+}
+
+export async function answerQuestion(user: SessionUser, questionId: string, optionId: string) {
+    if (user.role !== 'student') throw new HttpError(403, 'ده إجراء للطلاب فقط');
+    const model = await modelWithCatalog();
+    const attempt = model.attempts.find((item) => item.studentId === user.id && item.status === 'in_progress');
+    if (!attempt) throw new HttpError(409, 'مفيش محاولة جارية');
+    const quiz = model.quizzes.find((item) => item.id === attempt.quizId);
+    if (!quiz) throw new HttpError(404, 'الاختبار مش موجود');
+
+    if (Date.now() - new Date(attempt.startedAt).getTime() > quiz.timeLimitMin * 60000) {
+        await finalizeAttempt(attempt.id, true);
+        throw new HttpError(409, 'انتهى وقت الاختبار وتم تسليم إجاباتك', 'expired', { expired: true });
+    }
+
+    const question = model.questions.find((item) => item.id === questionId && item.quizId === attempt.quizId);
+    if (!question) throw new HttpError(404, 'السؤال مش من ضمن المحاولة');
+    if (attempt.answers.some((answer) => answer.questionId === questionId)) {
+        throw new HttpError(409, 'الإجابة اتقفلت بعد التأكيد ومينفعش تتغير');
+    }
+    const option = question.options.find((item) => item.id === optionId);
+    if (!option) throw new HttpError(400, 'الاختيار مش من ضمن السؤال');
+
+    const correct = option.id === question.correctOptionId;
+    const inserted = await query(
+        `insert into attempt_answers (attempt_id, question_id, option_id, correct)
+         values ($1,$2,$3,$4) on conflict (attempt_id, question_id) do nothing returning question_id`,
+        [attempt.id, questionId, optionId, correct]
+    );
+    if (!inserted.rows.length) throw new HttpError(409, 'الإجابة اتقفلت بعد التأكيد ومينفعش تتغير');
+    return { correct, correctOptionId: question.correctOptionId, explanation: question.explanation };
+}
+
+export async function submitCurrentAttempt(user: SessionUser) {
+    if (user.role !== 'student') throw new HttpError(403, 'ده إجراء للطلاب فقط');
+    const { rows } = await query<{ id: string }>(
+        "select id from attempts where student_id = $1 and status = 'in_progress' order by started_at desc limit 1", [user.id]);
+    if (!rows[0]) throw new HttpError(409, 'مفيش محاولة جارية');
+    return finalizeAttempt(rows[0].id, false);
+}
+
+/* ------------------------------ enrollments ----------------------------- */
+
+async function requireTeacherCourse(teacherId: string, courseId: string) {
+    const { rows } = await query<{ id: string }>('select id from courses where id = $1 and teacher_id = $2', [courseId, teacherId]);
+    if (!rows[0]) throw new HttpError(403, 'المقرر ده مش بتاعك');
+}
+
+export async function decideEnrollment(user: SessionUser, enrollmentId: string, action: 'approve' | 'reject', reason: string) {
+    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    const { rows } = await query<any>('select * from enrollments where id = $1', [enrollmentId]);
+    const enrollment = rows[0];
+    if (!enrollment) throw new HttpError(404, 'الطلب مش موجود');
+    await requireTeacherCourse(user.id, enrollment.course_id);
+    if (enrollment.status !== 'pending') throw new HttpError(409, 'الطلب ده اتراجع فيه بالفعل');
+
+    const status = action === 'approve' ? 'approved' : 'rejected';
+    await tx(async (q) => {
+        await q(`update enrollments set status = $2, decided_at = now(), decided_by = $3, decision_note = $4 where id = $1`,
+            [enrollmentId, status, user.name, action === 'reject' ? (reason || null) : null]);
+        await q('update users set status = $2 where id = $1',
+            [enrollment.student_id, action === 'approve' ? 'active' : 'rejected']);
+    });
+    await audit(user.id, `enrollment_${action}`, { enrollmentId, studentId: enrollment.student_id });
+}
+
+/* -------------------------------- quizzes ------------------------------- */
+
+export type QuizInput = Quiz & { id: string };
+
+export async function saveQuiz(user: SessionUser, quiz: QuizInput, questions: Question[]) {
+    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    await requireTeacherCourse(user.id, quiz.courseId);
+
+    const title = String(quiz.title || '').trim();
+    if (!title) throw new HttpError(400, 'عنوان الاختبار مطلوب');
+    if (!questions.length) throw new HttpError(400, 'أضف سؤالاً واحداً على الأقل');
+    const passScore = Math.max(1, Math.min(100, Math.round(Number(quiz.passScore) || 0)));
+    const timeLimitMin = Math.max(1, Math.min(180, Math.round(Number(quiz.timeLimitMin) || 0)));
+    const maxAttempts = Math.max(1, Math.min(20, Math.round(Number(quiz.maxAttempts) || 0)));
+    const orderNo = Math.max(1, Math.min(99, Math.round(Number(quiz.orderNo) || 1)));
+
+    const seen = new Set<string>();
+    const cleanQuestions = questions.map((question, index) => {
+        const text = String(question.text || '').trim();
+        if (!text) throw new HttpError(400, `السؤال ${index + 1}: نص السؤال مطلوب`);
+        const options = question.options.map((option) => ({ id: String(option.id), text: String(option.text || '').trim() }))
+            .filter((option) => option.text);
+        if (options.length < 2) throw new HttpError(400, `السؤال ${index + 1}: لازم اختيارين على الأقل بنص`);
+        const correct = options.find((option) => option.id === question.correctOptionId);
+        if (!correct) throw new HttpError(400, `السؤال ${index + 1}: حدد الإجابة الصحيحة`);
+        const topic = String(question.topic || '').trim();
+        if (!topic) throw new HttpError(400, `السؤال ${index + 1}: الموضوع مطلوب`);
+        const explanation = String(question.explanation || '').trim();
+        if (!explanation) throw new HttpError(400, `السؤال ${index + 1}: التفسير المختصر مطلوب`);
+        const id = seen.has(question.id) || !question.id ? newId('qs') : String(question.id);
+        seen.add(id);
+        return { id, text, options, correctId: correct.id, topic, explanation, lessonId: question.lessonId || null };
+    });
+
+    await tx(async (q) => {
+        // Keep review of past attempts intact even though the question rows are replaced.
+        await q(`update attempts set snapshot = coalesce(snapshot, (
+                    select jsonb_build_object('questions', coalesce(jsonb_agg(jsonb_build_object(
+                        'id', qq.id, 'quizId', qq.quiz_id, 'lessonId', qq.lesson_id, 'topic', qq.topic,
+                        'text', qq.text, 'explanation', qq.explanation, 'correctOptionId', co.id,
+                        'options', (select jsonb_agg(jsonb_build_object('id', o.id, 'text', o.text) order by o.position)
+                                      from options o where o.question_id = qq.id))), '[]'::jsonb))
+                      from questions qq left join options co on co.question_id = qq.id and co.is_correct
+                     where qq.quiz_id = $1))
+                 where quiz_id = $1 and status = 'submitted'`, [quiz.id]);
+
+        await q(`insert into quizzes (id, course_id, order_no, title, pass_score, time_limit_min, max_attempts, published, open_to_all)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+                 on conflict (id) do update set order_no = excluded.order_no, title = excluded.title,
+                   pass_score = excluded.pass_score, time_limit_min = excluded.time_limit_min,
+                   max_attempts = excluded.max_attempts, published = excluded.published, open_to_all = excluded.open_to_all`,
+            [quiz.id, quiz.courseId, orderNo, title, passScore, timeLimitMin, maxAttempts, Boolean(quiz.published), Boolean(quiz.openToAll)]);
+
+        await q('delete from quiz_lessons where quiz_id = $1', [quiz.id]);
+        for (const lessonId of quiz.lessonIds || []) {
+            await q('insert into quiz_lessons (quiz_id, lesson_id) values ($1,$2) on conflict do nothing', [quiz.id, lessonId]);
+        }
+        await q('delete from questions where quiz_id = $1', [quiz.id]);
+        for (const [index, question] of cleanQuestions.entries()) {
+            await q('insert into questions (id, quiz_id, position, lesson_id, topic, text, explanation) values ($1,$2,$3,$4,$5,$6,$7)',
+                [question.id, quiz.id, index + 1, question.lessonId, question.topic, question.text, question.explanation]);
+            for (const [optionIndex, option] of question.options.entries()) {
+                await q('insert into options (id, question_id, position, text, is_correct) values ($1,$2,$3,$4,$5)',
+                    [option.id, question.id, optionIndex + 1, option.text, option.id === question.correctId]);
+            }
+        }
+    });
+    await audit(user.id, 'quiz_save', { quizId: quiz.id, questions: cleanQuestions.length });
+}
+
+export async function setQuizFlags(user: SessionUser, quizId: string, flags: { published?: boolean; openToAll?: boolean }) {
+    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    const { rows } = await query<{ course_id: string }>('select course_id from quizzes where id = $1', [quizId]);
+    if (!rows[0]) throw new HttpError(404, 'الاختبار مش موجود');
+    await requireTeacherCourse(user.id, rows[0].course_id);
+
+    if (typeof flags.published === 'boolean') {
+        if (flags.published) {
+            const count = (await query<{ n: string }>('select count(*) as n from questions where quiz_id = $1', [quizId])).rows[0];
+            if (Number(count.n) === 0) throw new HttpError(409, 'مينفعش ننشر اختبار مفيهوش أسئلة');
+        }
+        await query('update quizzes set published = $2 where id = $1', [quizId, flags.published]);
+    }
+    if (typeof flags.openToAll === 'boolean') {
+        await query('update quizzes set open_to_all = $2 where id = $1', [quizId, flags.openToAll]);
+    }
+    await audit(user.id, 'quiz_flags', { quizId, ...flags });
+}
+
+export async function deleteQuiz(user: SessionUser, quizId: string) {
+    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    const { rows } = await query<{ course_id: string }>('select course_id from quizzes where id = $1', [quizId]);
+    if (!rows[0]) throw new HttpError(404, 'الاختبار مش موجود');
+    await requireTeacherCourse(user.id, rows[0].course_id);
+    await query('delete from quizzes where id = $1', [quizId]);
+    await audit(user.id, 'quiz_delete', { quizId });
+}
+
+export async function setAttemptOverride(user: SessionUser, studentId: string, quizId: string, maxAttempts: number | null) {
+    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    const { rows } = await query<{ course_id: string }>('select course_id from quizzes where id = $1', [quizId]);
+    if (!rows[0]) throw new HttpError(404, 'الاختبار مش موجود');
+    await requireTeacherCourse(user.id, rows[0].course_id);
+
+    if (maxAttempts === null) {
+        await query('delete from attempt_overrides where student_id = $1 and quiz_id = $2', [studentId, quizId]);
+        await audit(user.id, 'override_clear', { studentId, quizId });
+        return;
+    }
+    const value = Math.max(1, Math.min(20, Math.round(Number(maxAttempts))));
+    if (!Number.isFinite(value)) throw new HttpError(400, 'عدد المحاولات غير صالح');
+    await query(`insert into attempt_overrides (student_id, quiz_id, max_attempts, updated_at)
+                 values ($1,$2,$3, now())
+                 on conflict (student_id, quiz_id) do update set max_attempts = excluded.max_attempts, updated_at = now()`,
+        [studentId, quizId, value]);
+    await audit(user.id, 'override_set', { studentId, quizId, maxAttempts: value });
+}

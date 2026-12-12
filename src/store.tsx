@@ -1,0 +1,255 @@
+'use client';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { syncCatalog } from './logic';
+import type { AppState, Attempt, Question, Quiz, User } from './types';
+
+const emptyState: AppState = {
+    users: [], quizzes: [], questions: [], editingQuizId: null, enrollments: [], attempts: [],
+    attemptOverrides: [], sessionUserId: null, activeAttempt: null, lastAttemptId: null,
+    selectedStudentId: null, theme: 'dark', notice: null,
+};
+
+type LoginResult = { ok: boolean; error?: string; status?: 'pending' | 'rejected' };
+
+export type Store = {
+    state: AppState;
+    busy: boolean;
+    ready: boolean;
+    error: string | null;
+    register: (input: { name: string; email: string; password: string; studentNo: string; phone: string }) => Promise<{ ok: boolean; errors: Record<string, string> }>;
+    login: (email: string, password: string, role: 'student' | 'teacher') => Promise<LoginResult>;
+    logout: () => Promise<void>;
+    setTheme: (theme: 'dark' | 'light') => void;
+    startQuiz: (quizId: string, options?: { restart?: boolean }) => Promise<boolean>;
+    setAttemptOverride: (studentId: string, quizId: string, maxAttempts: number | null) => Promise<void>;
+    answer: (questionId: string, optionId: string) => Promise<{ ok: boolean; correct?: boolean }>;
+    submitQuiz: () => Promise<Attempt | null>;
+    approve: (enrollmentId: string) => Promise<void>;
+    reject: (enrollmentId: string, reason: string) => Promise<void>;
+    selectStudent: (studentId: string) => void;
+    setNotice: (notice: string | null) => void;
+    setPhoto: (userId: string, photo: string | null) => Promise<void>;
+    updateProfile: (userId: string, patch: Partial<Pick<User, 'name' | 'phone' | 'studentNo' | 'group' | 'title' | 'department'>>) => Promise<void>;
+    changePassword: (userId: string, current: string, next: string) => Promise<{ ok: boolean; error?: string }>;
+    saveQuiz: (quiz: Quiz, questions: Question[]) => Promise<{ ok: boolean; error?: string }>;
+    deleteQuiz: (quizId: string) => Promise<void>;
+    setQuizPublished: (quizId: string, published: boolean) => Promise<void>;
+    setQuizOpenToAll: (quizId: string, openToAll: boolean) => Promise<void>;
+    selectQuizForEdit: (quizId: string | null) => void;
+};
+
+const StoreContext = createContext<Store | null>(null);
+
+const readSession = (key: string): string | null => {
+    try { return window.sessionStorage.getItem(key); } catch { return null; }
+};
+const writeSession = (key: string, value: string | null) => {
+    try { value === null ? window.sessionStorage.removeItem(key) : window.sessionStorage.setItem(key, value); } catch { /* ignore */ }
+};
+
+async function call(path: string, body?: unknown, method = 'POST'): Promise<any> {
+    const response = await fetch(path, {
+        method,
+        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        cache: 'no-store',
+        credentials: 'same-origin',
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const error: any = new Error(data.error || 'حصل خطأ. جرّب تاني.');
+        error.payload = data;
+        error.status = response.status;
+        throw error;
+    }
+    return data;
+}
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+    const [server, setServer] = useState<AppState | null>(null);
+    const [theme, setThemeState] = useState<'dark' | 'light'>('dark');
+    const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
+    const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+    const [lastAttemptId, setLastAttemptId] = useState<string | null>(null);
+    const [notice, setNoticeState] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const hydrated = useRef(false);
+
+    useEffect(() => {
+        setThemeState((localStorage.getItem('mostawa.theme') as 'dark' | 'light') || 'dark');
+        setSelectedStudentId(readSession('mostawa.student'));
+        setEditingQuizId(readSession('mostawa.editing'));
+        setLastAttemptId(readSession('mostawa.lastAttempt'));
+        hydrated.current = true;
+    }, []);
+
+    const refresh = useCallback(async () => {
+        try {
+            const data = await call('/api/bootstrap', undefined, 'GET');
+            setServer(data.state);
+            setError(null);
+        } catch (failure) {
+            setError((failure as Error).message);
+        }
+    }, []);
+
+    useEffect(() => { refresh(); }, [refresh]);
+
+    const state = useMemo<AppState>(() => ({
+        ...(server || emptyState),
+        theme,
+        editingQuizId,
+        selectedStudentId,
+        lastAttemptId,
+        notice,
+    }), [server, theme, editingQuizId, selectedStudentId, lastAttemptId, notice]);
+
+    // The catalogue helpers read this registry during render (same contract as the demo build),
+    // so it is refreshed on every render rather than in an effect that would render too late.
+    syncCatalog(state.quizzes, state.questions);
+
+    const run = useCallback(async (action: () => Promise<any>) => {
+        try {
+            const result = await action();
+            await refresh();
+            return result;
+        } catch (failure) {
+            setError((failure as Error).message);
+            return null;
+        }
+    }, [refresh]);
+
+    const register: Store['register'] = useCallback(async (input) => {
+        try {
+            const data = await call('/api/auth/register', input);
+            await refresh();
+            return { ok: true, errors: {} };
+        } catch (failure) {
+            const payload = (failure as any).payload || {};
+            if (payload.errors) return { ok: false, errors: payload.errors };
+            return { ok: false, errors: { email: (failure as Error).message } };
+        }
+    }, [refresh]);
+
+    const login: Store['login'] = useCallback(async (email, password, role) => {
+        try {
+            await call('/api/auth/login', { email, password, role });
+            await refresh();
+            return { ok: true };
+        } catch (failure) {
+            const payload = (failure as any).payload || {};
+            return { ok: false, error: (failure as Error).message, status: payload.status };
+        }
+    }, [refresh]);
+
+    const logout = useCallback(async () => {
+        await call('/api/auth/logout', {});
+        setLastAttemptId(null); writeSession('mostawa.lastAttempt', null);
+        setSelectedStudentId(null); writeSession('mostawa.student', null);
+        await refresh();
+    }, [refresh]);
+
+    const setTheme = useCallback((next: 'dark' | 'light') => {
+        setThemeState(next);
+        try { localStorage.setItem('mostawa.theme', next); } catch { /* ignore */ }
+    }, []);
+
+    const startQuiz: Store['startQuiz'] = useCallback(async (quizId, options) => {
+        setBusy(true);
+        try {
+            await call('/api/attempts/start', { quizId, restart: !!options?.restart });
+            await refresh();
+            return true;
+        } catch (failure) {
+            setError((failure as Error).message);
+            return false;
+        } finally {
+            setBusy(false);
+        }
+    }, [refresh]);
+
+    const answer: Store['answer'] = useCallback(async (questionId, optionId) => {
+        try {
+            const data = await call('/api/attempts/answer', { questionId, optionId });
+            await refresh();
+            return { ok: true, correct: data.correct };
+        } catch (failure) {
+            setError((failure as Error).message);
+            await refresh();
+            return { ok: false };
+        }
+    }, [refresh]);
+
+    const submitQuiz: Store['submitQuiz'] = useCallback(async () => {
+        try {
+            const data = await call('/api/attempts/submit', {});
+            setLastAttemptId(data.attemptId);
+            writeSession('mostawa.lastAttempt', data.attemptId);
+            await refresh();
+            return (data.attempt as Attempt) || null;
+        } catch (failure) {
+            setError((failure as Error).message);
+            await refresh();
+            return null;
+        }
+    }, [refresh]);
+
+    const decide = useCallback(async (enrollmentId: string, action: 'approve' | 'reject', reason?: string) => {
+        await run(() => call('/api/enrollments/decide', { enrollmentId, action, reason }));
+    }, [run]);
+
+    const saveQuiz: Store['saveQuiz'] = useCallback(async (quiz, questions) => {
+        try {
+            await call('/api/quizzes/save', { quiz, questions });
+            await refresh();
+            return { ok: true };
+        } catch (failure) {
+            return { ok: false, error: (failure as Error).message };
+        }
+    }, [refresh]);
+
+    const value = useMemo<Store>(() => ({
+        state,
+        busy,
+        ready: server !== null,
+        error,
+        register,
+        login,
+        logout,
+        setTheme,
+        startQuiz,
+        setAttemptOverride: async (studentId, quizId, maxAttempts) => {
+            await run(() => call('/api/overrides', { studentId, quizId, maxAttempts }));
+        },
+        answer,
+        submitQuiz,
+        approve: async (enrollmentId) => { await decide(enrollmentId, 'approve'); },
+        reject: async (enrollmentId, reason) => { await decide(enrollmentId, 'reject', reason); },
+        selectStudent: (studentId) => { setSelectedStudentId(studentId); writeSession('mostawa.student', studentId); },
+        setNotice: setNoticeState,
+        setPhoto: async (userId, photo) => { await run(() => call('/api/me', { photo }, 'PATCH')); },
+        updateProfile: async (userId, patch) => { await run(() => call('/api/me', patch, 'PATCH')); },
+        changePassword: async (userId, current, next) => {
+            try {
+                await call('/api/auth/password', { current, next });
+                return { ok: true };
+            } catch (failure) {
+                return { ok: false, error: (failure as Error).message };
+            }
+        },
+        saveQuiz,
+        deleteQuiz: async (quizId) => { await run(() => call('/api/quizzes/delete', { quizId })); },
+        setQuizPublished: async (quizId, published) => { await run(() => call('/api/quizzes/flags', { quizId, published })); },
+        setQuizOpenToAll: async (quizId, openToAll) => { await run(() => call('/api/quizzes/flags', { quizId, openToAll })); },
+        selectQuizForEdit: (quizId) => { setEditingQuizId(quizId); writeSession('mostawa.editing', quizId); },
+    }), [state, busy, server, error, register, login, logout, setTheme, startQuiz, answer, submitQuiz, decide, saveQuiz, run]);
+
+    return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export function useStore(): Store {
+    const store = useContext(StoreContext);
+    if (!store) throw new Error('Store is missing');
+    return store;
+}

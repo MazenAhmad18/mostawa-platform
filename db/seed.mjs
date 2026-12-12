@@ -1,0 +1,77 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import { exec, query, closeDb, usesPostgres } from './db.mjs';
+import { course, lessons, quizzes, questions, users, enrollments, attempts } from './seed-data.mjs';
+
+const DEMO_PASSWORD = 'mostawa2026';
+
+function hashPassword(password) {
+    const salt = crypto.randomBytes(16);
+    const key = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
+    return `scrypt$16384$8$1$${salt.toString('base64')}$${key.toString('base64')}`;
+}
+
+await exec(fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+await exec(`
+  truncate table attempt_answers, attempts, attempt_overrides, options, questions, quiz_lessons,
+                quizzes, enrollments, lessons, courses, sessions, audit_log, users restart identity cascade;
+`);
+
+const hash = hashPassword(DEMO_PASSWORD);
+for (const user of users) {
+    await query(
+        `insert into users (id, name, email, password_hash, role, student_no, group_name, title, department, phone, status, photo, created_at)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [user.id, user.name, user.email.toLowerCase(), hash, user.role, user.studentNo ?? null, user.group ?? null,
+         user.title ?? null, user.department ?? null, user.phone ?? null, user.status, user.photo ?? null, user.createdAt]
+    );
+}
+await query('insert into courses (id, name, code, teacher_id, term) values ($1,$2,$3,$4,$5)',
+    [course.id, course.name, course.code, course.teacherId, course.term]);
+for (const lesson of lessons) {
+    await query('insert into lessons (id, course_id, order_no, title, duration_min) values ($1,$2,$3,$4,$5)',
+        [lesson.id, lesson.courseId, lesson.orderNo, lesson.title, lesson.durationMin]);
+}
+for (const enrollment of enrollments) {
+    await query(`insert into enrollments (id, student_id, course_id, status, requested_at, decided_at, decided_by, decision_note)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [enrollment.id, enrollment.studentId, enrollment.courseId, enrollment.status, enrollment.requestedAt,
+         enrollment.decidedAt ?? null, enrollment.decidedBy ?? null, enrollment.decisionNote ?? null]);
+}
+for (const quiz of quizzes) {
+    await query(`insert into quizzes (id, course_id, order_no, title, pass_score, time_limit_min, max_attempts, published, open_to_all)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [quiz.id, quiz.courseId, quiz.orderNo, quiz.title, quiz.passScore, quiz.timeLimitMin, quiz.maxAttempts, quiz.published, quiz.openToAll]);
+    for (const lessonId of quiz.lessonIds) {
+        await query('insert into quiz_lessons (quiz_id, lesson_id) values ($1,$2)', [quiz.id, lessonId]);
+    }
+}
+for (const question of questions) {
+    const quiz = quizzes.find((item) => item.id === question.quizId);
+    const position = questions.filter((item) => item.quizId === question.quizId).indexOf(question) + 1;
+    await query('insert into questions (id, quiz_id, position, lesson_id, topic, text, explanation) values ($1,$2,$3,$4,$5,$6,$7)',
+        [question.id, question.quizId, position, question.lessonId, question.topic, question.text, question.explanation]);
+    for (const [index, option] of question.options.entries()) {
+        await query('insert into options (id, question_id, position, text, is_correct) values ($1,$2,$3,$4,$5)',
+            [option.id, question.id, index + 1, option.text, option.id === question.correctOptionId]);
+    }
+    void quiz;
+}
+for (const attempt of attempts) {
+    await query(`insert into attempts (id, student_id, quiz_id, attempt_no, started_at, submitted_at, score, passed, status, duration_sec)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8,'submitted',$9)`,
+        [attempt.id, attempt.studentId, attempt.quizId, attempt.attemptNo, attempt.startedAt, attempt.submittedAt,
+         attempt.score, attempt.passed, attempt.durationSec]);
+    for (const answer of attempt.answers) {
+        await query('insert into attempt_answers (attempt_id, question_id, option_id, correct, answered_at) values ($1,$2,$3,$4,$5)',
+            [attempt.id, answer.questionId, answer.optionId, answer.correct, attempt.submittedAt]);
+    }
+}
+const counts = await query(`select
+    (select count(*) from users) as users,
+    (select count(*) from quizzes) as quizzes,
+    (select count(*) from questions) as questions,
+    (select count(*) from attempts) as attempts`);
+console.log('seeded', counts.rows[0], 'into', usesPostgres() ? 'DATABASE_URL' : 'embedded PGlite');
+console.log('demo password for every account:', DEMO_PASSWORD);
+await closeDb();

@@ -1,0 +1,127 @@
+import React from 'react';
+import { Link } from '../../components/nav';
+import { useStore } from '../store';
+import {
+    bestScore, currentUnit, nextLockedQuiz, orderedQuizzes, passedCount, progressPercent, questionCount, quizQuestions, quizState,
+    studentWeakPoints, toAr, lessonById, pct,
+} from '../logic';
+import { Bar, Icon, Metric, Pill, SectionHead } from '../ui';
+
+const steps = [
+    { n: 1, title: 'سجّل وانتظر موافقة المعلم', text: 'حسابك يفضل «بانتظار الموافقة» لحد ما المعلم يقبله في مجموعته.' },
+    { n: 2, title: 'اختبر نفسك بالترتيب', text: 'كل اختبار مقفول لحد ما تجتاز اللي قبله بالدرجة المطلوبة.' },
+    { n: 3, title: 'راجع نقاط ضعفك', text: 'تقرير فوري بيوريك الأسئلة الغلط والدروس اللي تراجعها قبل المحاولة الجديدة.' },
+];
+
+export function Landing() {
+    const { state } = useStore();
+    const quizzes = orderedQuizzes();
+    const sessionUser = state.users.find((user) => user.id === state.sessionUserId);
+    const demoStudent = sessionUser && sessionUser.role === 'student'
+        ? sessionUser
+        : state.users.find((user) => user.id === 'u-mazen') ?? state.users.find((user) => user.role === 'student');
+    const isReal = !!(sessionUser && sessionUser.role === 'student');
+
+    const passed = demoStudent ? passedCount(state, demoStudent.id) : 0;
+    const progress = demoStudent ? progressPercent(state, demoStudent.id) : 0;
+    const available = demoStudent
+        ? quizzes.find((quiz) => quizState(state, demoStudent.id, quiz.id) === 'available')
+            || quizzes.find((quiz) => quizState(state, demoStudent.id, quiz.id) === 'failed')
+        : undefined;
+    const locked = demoStudent ? nextLockedQuiz(state, demoStudent.id) : undefined;
+    const weak = demoStudent ? studentWeakPoints(state, demoStudent.id).slice(0, 2) : [];
+    const startHref = sessionUser ? (sessionUser.role === 'teacher' ? '/teacher' : '/student') : '/login';
+    const passMark = quizzes[0]?.passScore ?? 68;
+
+    return <div className="ms-page">
+        <section className="ms-hero">
+            <div className="ms-hero__copy">
+                <div className="ms-eyebrow">منصة تعليمية للاختبارات التفاعلية</div>
+                <h1 className="ms-hero__title">اختبر نفسك في كل مستوى،<br />وما تتعثرش إلا وأنت جاهز</h1>
+                <p className="ms-hero__lead">
+                    منصة «مستوى» بتقسم المقرر لاختبارات متتابعة، والطالب ما بيدخلش اختبار إلا بعد ما يعدّي اللي قبله
+                    بالدرجة المطلوبة. وبعد كل محاولة بيوصله تقرير فوري بنقاط ضعفه والدروس اللي لازم يراجعها.
+                </p>
+                <div className="ms-hero__actions">
+                    <Link to={startHref} className="ms-btn ms-btn--primary">
+                        <Icon name="play" size={16} /> {isReal ? 'كمّل من لوحتك' : 'ابدأ الاختبار الأول'}
+                    </Link>
+                    <Link to="/login" className="ms-btn ms-btn--outline">استعراض المقررات</Link>
+                </div>
+                <div className="ms-stats">
+                    <Metric icon="file" label="اختبار متتابع" value={toAr(quizzes.length)} sub="في مقرر واحد" />
+                    <Metric icon="target" label="درجة الاجتياز المطلوبة" value={`${toAr(passMark)}٪`} sub="لكل اختبار وحدة" />
+                    <Metric icon="clock" label="تغذية راجعة فورية" value="فوري" sub="بعد كل محاولة" />
+                </div>
+            </div>
+
+            <div className="ms-hero__panel">
+                <div className="ms-preview">
+                    <div className="ms-preview__head">
+                        <Pill tone={progress >= 100 ? 'good' : 'mint'} icon="check">{progress >= 100 ? 'أتممت المقرر' : 'مستمر'}</Pill>
+                        <h2>تقدمك في المقرر</h2>
+                    </div>
+                    <Bar value={progress} />
+                    <div className="ms-preview__meta">
+                        <span>{pct(progress)}</span>
+                        <span>{toAr(passed)} من {toAr(quizzes.length)} اختبارات</span>
+                    </div>
+
+                    <div className="ms-preview__block">
+                        <div className="ms-preview__label">الاختبار المتاح الآن</div>
+                        {available ? <div className="ms-available">
+                            <span className="ms-available__icon"><Icon name="file" size={18} /></span>
+                            <div className="ms-available__body">
+                                <strong>{available.title}</strong>
+                                <small>{questionCount(quizQuestions(available.id).length)} · {toAr(available.timeLimitMin)} دقيقة</small>
+                            </div>
+                            <Link to={startHref} className="ms-btn ms-btn--primary ms-btn--xs">ابدأ</Link>
+                        </div> : <div className="ms-available ms-available--done">
+                            <span className="ms-available__icon"><Icon name="award" size={18} /></span>
+                            <div className="ms-available__body"><strong>اجتزت كل اختبارات المقرر</strong><small>راجع تقرير التقدم للتفاصيل</small></div>
+                        </div>}
+                    </div>
+
+                    <div className="ms-preview__block">
+                        <div className="ms-preview__row">
+                            <span className="ms-preview__label">أهم نقاط الضعف</span>
+                            <span className="ms-preview__hint">{locked ? `التالي مقفول: ${locked.title}` : `المستوى الحالي: ${demoStudent ? toAr(currentUnit(state, demoStudent.id)) : '—'}`}</span>
+                        </div>
+                        {weak.length ? weak.map((point) => <div className="ms-weak" key={point.topic}>
+                            <div className="ms-weak__row"><span>{point.topic}</span><span className={point.mastery < 50 ? 'ms-tone-red' : 'ms-tone-amber'}>{pct(point.mastery)}</span></div>
+                            <Bar value={point.mastery} tone={point.mastery < 50 ? 'red' : 'amber'} />
+                            <div className="ms-weak__lesson">{lessonById(point.lessonId)?.title}</div>
+                        </div>) : <div className="ms-empty-inline">مفيش نقاط ضعف مسجّلة، جرّب اختبار وحدة.</div>}
+                    </div>
+                    {!isReal && demoStudent ? <div className="ms-preview__foot">عرض تجريبي لبيانات الطالب «{demoStudent.name}»</div> : null}
+                </div>
+            </div>
+        </section>
+
+        <section className="ms-steps">
+            {steps.map((step) => <article className="ms-step" key={step.n}>
+                <span className="ms-step__num">{toAr(step.n)}</span>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+            </article>)}
+        </section>
+
+        <section className="ms-band" id="ms-course">
+            <SectionHead eyebrow="المقرر" title="مقرر قواعد البيانات — مسار من ٥ اختبارات" aside={
+                <Link to="/login" className="ms-btn ms-btn--outline ms-btn--sm">دخول المقرر</Link>
+            } />
+            <div className="ms-quiz-preview" id="ms-quizzes">
+                {quizzes.map((quiz) => {
+                    const st = demoStudent ? quizState(state, demoStudent.id, quiz.id) : 'available';
+                    const score = demoStudent ? bestScore(state, demoStudent.id, quiz.id) : null;
+                    return <div className={`ms-quiz-chip ms-quiz-chip--${st}`} key={quiz.id}>
+                        <span className="ms-quiz-chip__n">{toAr(quiz.orderNo)}</span>
+                        <span className="ms-quiz-chip__t">{quiz.title.replace(/^اختبار الوحدة [٠-٩]+: /, '')}</span>
+                        <span className="ms-quiz-chip__s">{st === 'passed' ? `${pct(score ?? 0)} ✓` : st === 'locked' ? 'مقفول' : st === 'failed' ? 'لم يُجتز' : 'متاح'}</span>
+                    </div>;
+                })}
+            </div>
+        </section>
+
+    </div>;
+}

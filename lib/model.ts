@@ -1,0 +1,178 @@
+import { query } from './db';
+import type {
+    ActiveAttempt, AppState, Attempt, AttemptOverride, Course, Enrollment, Lesson, Question, Quiz, User,
+} from '@/src/types';
+
+export type Model = AppState;
+
+const iso = (value: unknown): string => (value instanceof Date ? value.toISOString() : String(value ?? ''));
+const isoOrUndefined = (value: unknown): string | undefined => (value ? iso(value) : undefined);
+
+function toUser(row: any): User {
+    return {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        password: '',
+        role: row.role,
+        studentNo: row.student_no ?? undefined,
+        group: row.group_name ?? undefined,
+        title: row.title ?? undefined,
+        department: row.department ?? undefined,
+        phone: row.phone ?? undefined,
+        status: row.status,
+        photo: row.photo ?? undefined,
+        createdAt: iso(row.created_at),
+    };
+}
+
+export async function loadModel(): Promise<Model> {
+    const users = (await query('select * from users order by created_at')).rows.map(toUser);
+    const courses = (await query('select * from courses')).rows.map((row: any): Course => ({
+        id: row.id, name: row.name, code: row.code, teacherId: row.teacher_id, term: row.term,
+    }));
+    const lessons = (await query('select * from lessons order by order_no')).rows.map((row: any): Lesson => ({
+        id: row.id, courseId: row.course_id, orderNo: row.order_no, title: row.title, durationMin: row.duration_min,
+    }));
+    const quizzes = (await query(`
+        select q.*, coalesce(array_agg(ql.lesson_id) filter (where ql.lesson_id is not null), '{}') as lesson_ids
+          from quizzes q left join quiz_lessons ql on ql.quiz_id = q.id
+         group by q.id order by q.order_no`)).rows.map((row: any): Quiz => ({
+        id: row.id,
+        courseId: row.course_id,
+        orderNo: row.order_no,
+        title: row.title,
+        passScore: row.pass_score,
+        timeLimitMin: row.time_limit_min,
+        maxAttempts: row.max_attempts,
+        lessonIds: row.lesson_ids || [],
+        published: row.published,
+        openToAll: row.open_to_all,
+    }));
+    const questionRows = (await query('select * from questions order by quiz_id, position')).rows;
+    const optionRows = (await query('select * from options order by question_id, position')).rows;
+    const questions: Question[] = questionRows.map((row: any) => ({
+        id: row.id,
+        quizId: row.quiz_id,
+        lessonId: row.lesson_id ?? '',
+        topic: row.topic,
+        text: row.text,
+        explanation: row.explanation,
+        options: optionRows.filter((option: any) => option.question_id === row.id)
+            .map((option: any) => ({ id: option.id, text: option.text })),
+        correctOptionId: optionRows.find((option: any) => option.question_id === row.id && option.is_correct)?.id ?? '',
+    }));
+    const enrollments = (await query('select * from enrollments order by requested_at')).rows.map((row: any): Enrollment => ({
+        id: row.id,
+        studentId: row.student_id,
+        courseId: row.course_id,
+        status: row.status,
+        requestedAt: iso(row.requested_at),
+        decidedAt: isoOrUndefined(row.decided_at),
+        decidedBy: row.decided_by ?? undefined,
+        decisionNote: row.decision_note ?? undefined,
+    }));
+    const answerRows = (await query('select * from attempt_answers')).rows;
+    const attempts = (await query('select * from attempts order by started_at')).rows.map((row: any): Attempt => ({
+        id: row.id,
+        studentId: row.student_id,
+        quizId: row.quiz_id,
+        attemptNo: row.attempt_no,
+        startedAt: iso(row.started_at),
+        submittedAt: isoOrUndefined(row.submitted_at),
+        score: row.score ?? 0,
+        passed: Boolean(row.passed),
+        status: row.status,
+        durationSec: row.duration_sec ?? 0,
+        autoSubmitted: Boolean(row.auto_submitted),
+        answers: answerRows.filter((answer: any) => answer.attempt_id === row.id).map((answer: any) => ({
+            questionId: answer.question_id,
+            optionId: answer.option_id ?? null,
+            correct: Boolean(answer.correct),
+        })),
+        questions: row.snapshot?.questions ?? undefined,
+    }));
+    const attemptOverrides = (await query('select * from attempt_overrides')).rows.map((row: any): AttemptOverride => ({
+        studentId: row.student_id, quizId: row.quiz_id, maxAttempts: row.max_attempts,
+    }));
+
+    return {
+        users, courses, lessons, quizzes, questions, enrollments, attempts, attemptOverrides,
+        editingQuizId: null, sessionUserId: null, activeAttempt: null, lastAttemptId: null,
+        selectedStudentId: null, theme: 'dark', notice: null,
+    } as Model & { courses: Course[] };
+}
+
+export type Snapshot = AppState;
+
+function activeAttemptOf(model: Model, studentId: string): ActiveAttempt | null {
+    const open = model.attempts.find((attempt) => attempt.studentId === studentId && attempt.status === 'in_progress');
+    if (!open) return null;
+    const answers: Record<string, string> = {};
+    open.answers.forEach((answer) => {
+        if (answer.optionId) answers[answer.questionId] = answer.optionId;
+    });
+    return { quizId: open.quizId, startedAt: new Date(open.startedAt).getTime(), answers };
+}
+
+// A student may only see the correct answer and the explanation of a question they already
+// answered in a running attempt, or of a quiz they already submitted (the review screen).
+function revealedQuestionIds(model: Model, studentId: string): Set<string> {
+    const revealed = new Set<string>();
+    model.attempts.filter((attempt) => attempt.studentId === studentId).forEach((attempt) => {
+        if (attempt.status === 'submitted') {
+            model.questions.filter((question) => question.quizId === attempt.quizId)
+                .forEach((question) => revealed.add(question.id));
+        }
+        attempt.answers.forEach((answer) => revealed.add(answer.questionId));
+    });
+    return revealed;
+}
+
+function hideAnswers(question: Question, revealed: boolean): Question {
+    if (revealed) return question;
+    return { ...question, correctOptionId: '', explanation: '' };
+}
+
+export function studentSnapshot(model: Model, studentId: string): Snapshot {
+    const self = model.users.find((user) => user.id === studentId)!;
+    const teachers = model.users.filter((user) => user.role === 'teacher').map((teacher) => ({
+        ...teacher, email: '', phone: undefined,
+    }));
+    const quizzes = model.quizzes.filter((quiz) => quiz.published);
+    const quizIds = new Set(quizzes.map((quiz) => quiz.id));
+    const revealed = revealedQuestionIds(model, studentId);
+    return {
+        ...model,
+        users: [self, ...teachers],
+        quizzes,
+        questions: model.questions.filter((question) => quizIds.has(question.quizId))
+            .map((question) => hideAnswers(question, revealed.has(question.id))),
+        enrollments: model.enrollments.filter((enrollment) => enrollment.studentId === studentId),
+        attempts: model.attempts.filter((attempt) => attempt.studentId === studentId),
+        attemptOverrides: model.attemptOverrides.filter((override) => override.studentId === studentId),
+        sessionUserId: studentId,
+        activeAttempt: activeAttemptOf(model, studentId),
+    } as Snapshot;
+}
+
+export function publicSnapshot(model: Model): Snapshot {
+    const quizzes = model.quizzes.filter((quiz) => quiz.published);
+    const quizIds = new Set(quizzes.map((quiz) => quiz.id));
+    return {
+        ...model,
+        users: [],
+        quizzes,
+        questions: model.questions.filter((question) => quizIds.has(question.quizId))
+            .map((question) => hideAnswers(question, false)),
+        enrollments: [],
+        attempts: [],
+        attemptOverrides: [],
+        sessionUserId: null,
+        activeAttempt: null,
+    } as Snapshot;
+}
+
+export function teacherSnapshot(model: Model, teacherId: string): Snapshot {
+    return { ...model, sessionUserId: teacherId, activeAttempt: null } as Snapshot;
+}

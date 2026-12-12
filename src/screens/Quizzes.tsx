@@ -1,0 +1,102 @@
+import React from 'react';
+import { Link } from '../../components/nav';
+import { useStore } from '../store';
+import {
+    allowedAttempts, bestScore, latestAttempt, orderedQuizzes, passedCount, pct, questionCount, quizQuestions, quizState, studentAttempts, toAr,
+} from '../logic';
+import { Icon, Pill, SectionHead } from '../ui';
+
+const STATE_LABEL: Record<string, string> = {
+    passed: 'مكتمل',
+    available: 'متاح الآن',
+    failed: 'متاح — أعد المحاولة',
+    locked: 'مقفول',
+};
+
+export function Quizzes() {
+    const { state, startQuiz } = useStore();
+    const student = state.users.find((user) => user.id === state.sessionUserId);
+
+    if (!student || student.role !== 'student') {
+        return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">
+            <h2 className="ms-h2">سجّل دخولك كطالب</h2>
+            <p className="ms-muted">قائمة الاختبارات بتظهر بعد تسجيل الدخول بحساب طالب مُفعّل.</p>
+            <Link to="/login" className="ms-btn ms-btn--primary">تسجيل الدخول</Link>
+        </div></div>;
+    }
+
+    const quizzes = orderedQuizzes();
+    const passed = passedCount(state, student.id);
+    const counts = quizzes.reduce((acc, quiz) => {
+        const st = quizState(state, student.id, quiz.id);
+        acc[st] = (acc[st] || 0) + 1;
+        return acc;
+    }, {} as Record<string, number>);
+
+    return <div className="ms-page">
+        <SectionHead
+            eyebrow="مقرر قواعد البيانات · الاختبارات"
+            title="اختبارات المقرر"
+            aside={<Pill tone="mint" icon="check">{toAr(passed)} من {toAr(quizzes.length)} مجتازة</Pill>}
+        />
+
+        <div className="ms-counts">
+            <div className="ms-mini"><span>مكتملة</span><b>{toAr(counts.passed || 0)}</b></div>
+            <div className="ms-mini"><span>متاحة الآن</span><b>{toAr((counts.available || 0) + (counts.failed || 0))}</b></div>
+            <div className="ms-mini"><span>مقفولة</span><b>{toAr(counts.locked || 0)}</b></div>
+        </div>
+
+        <section className="ms-card ms-card--path">
+            <div className="ms-card__head">
+                <div>
+                    <div className="ms-eyebrow">الترتيب إجباري</div>
+                    <h2 className="ms-h2">كل اختبارات المقرر</h2>
+                </div>
+                <Link to="/student" className="ms-btn ms-btn--soft ms-btn--sm">
+                    <Icon name="right" size={15} /> لوحة تقدمي
+                </Link>
+            </div>
+            <div className="ms-path">
+                {!quizzes.length ? <div className="ms-empty">مفيش اختبارات منشورة في المقرر لسه. أول ما المعلم ينشر اختبار هتلاقيه هنا.</div> : null}
+                {quizzes.map((quiz) => {
+                    const st = quizState(state, student.id, quiz.id);
+                    const score = bestScore(state, student.id, quiz.id);
+                    const last = latestAttempt(state, student.id, quiz.id);
+                    const attemptsUsed = studentAttempts(state, student.id, quiz.id).length;
+                    const total = quizQuestions(quiz.id).length;
+                    const allowed = allowedAttempts(state, student.id, quiz.id);
+                    const left = Math.max(0, allowed - attemptsUsed);
+                    const exhausted = st === 'failed' && left === 0;
+                    const previous = quizzes[quiz.orderNo - 2];
+                    return <div className={`ms-path__row ms-path__row--${st}`} key={quiz.id}>
+                        <span className={`ms-path__icon ms-path__icon--${st}`}>
+                            <Icon name={st === 'locked' ? 'lock' : st === 'passed' ? 'check' : st === 'failed' ? 'refresh' : 'play'} size={16} />
+                        </span>
+                        <div className="ms-path__body">
+                            <div className="ms-path__title">{quiz.title}{quiz.openToAll ? <span className="ms-open-pill"><Icon name="key" size={12} /> مفتوح للكل</span> : null}</div>
+                            <div className="ms-path__meta">
+                                {questionCount(total)} · {toAr(quiz.timeLimitMin)} دقيقة · درجة الاجتياز {toAr(quiz.passScore)}٪
+                                {` · ${toAr(attemptsUsed)} من ${toAr(allowed)} محاولات`}
+                                {st === 'passed' && last ? ` · آخر درجة ${pct(last.score)}` : ''}
+                                {st === 'failed' && last ? ` · آخر محاولة ${pct(last.score)}` : ''}
+                            </div>
+                        </div>
+                        {st === 'passed' ? <Pill tone="good" icon="check">{pct(score ?? 0)}</Pill>
+                            : st === 'locked' ? <Pill tone="neutral" icon="lock">مقفول</Pill>
+                                : exhausted
+                                    ? <Pill tone="neutral" icon="lock">استنفدت المحاولات</Pill>
+                                    : <Link to="/quiz" className="ms-btn ms-btn--primary ms-btn--xs" onClick={() => startQuiz(quiz.id)}>
+                                        {st === 'failed' ? 'أعد المحاولة' : 'ابدأ الاختبار'}
+                                    </Link>}
+                        {exhausted ? <div className="ms-path__lock">
+                            استنفدت المحاولات المسموحة ({toAr(allowed)}). راجع الدروس المطلوب مراجعتها وتواصل مع المعلم.
+                        </div> : null}
+                        {st === 'locked' ? <div className="ms-path__lock">
+                            يُفتح بعد اجتياز {previous ? previous.title : 'الاختبار السابق'} بدرجة {toAr(quiz.passScore)}٪
+                        </div> : null}
+                    </div>;
+                })}
+            </div>
+        </section>
+    </div>;
+}

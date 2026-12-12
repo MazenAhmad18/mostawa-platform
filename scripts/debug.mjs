@@ -1,0 +1,16 @@
+import puppeteer from 'puppeteer-core';
+const BASE = process.env.BASE || 'http://127.0.0.1:3300';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const page = await browser.newPage();
+page.on('pageerror', (e) => console.log('PAGEERROR', e.stack ? e.stack.slice(0, 2500) : String(e)));
+page.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); });
+await page.goto(BASE + '/', { waitUntil: 'networkidle2' });
+await page.goto(BASE + '/login', { waitUntil: 'networkidle2' });
+await page.type('input[type=email]', 'mazen.ahmad@std.asu.edu.eg');
+await page.type('input[type=password]', 'mostawa2026');
+await page.evaluate(() => { const b=[...document.querySelectorAll('button')].find(x=>x.innerText.trim()==='دخول'); b?.click(); });
+await new Promise(r => setTimeout(r, 1200));
+await page.goto(BASE + '/student', { waitUntil: 'networkidle2' });
+await new Promise(r => setTimeout(r, 1500));
+console.log('BODY', (await page.evaluate(() => document.body.innerText)).replace(/\n+/g,' | ').slice(0, 200));
+await browser.close();

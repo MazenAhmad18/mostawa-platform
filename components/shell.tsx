@@ -1,0 +1,22 @@
+'use client';
+import React from 'react';
+import { useStore } from '@/src/store';
+import { TopBar } from '@/src/ui';
+
+export function Shell({ children }: { children: React.ReactNode }) {
+    const { state, setTheme, logout } = useStore();
+    const user = state.users.find((item) => item.id === state.sessionUserId);
+    return <div className="ms-app" data-theme={state.theme} dir="rtl" lang="ar">
+        <TopBar
+            theme={state.theme}
+            onTheme={() => setTheme(state.theme === 'dark' ? 'light' : 'dark')}
+            user={user}
+            onLogout={() => { void logout(); }}
+        />
+        <main className="ms-main">{children}</main>
+        <footer className="ms-appfoot">
+            <span>مستوى · منصة الاختبارات التفاعلية المتتابعة</span>
+            <span>{user ? 'تقدمك محفوظ على السيرفر' : 'سجّل دخولك لتحفظ تقدمك'}</span>
+        </footer>
+    </div>;
+}

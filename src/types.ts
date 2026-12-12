@@ -1,0 +1,108 @@
+export type Role = 'student' | 'teacher';
+export type UserStatus = 'pending' | 'active' | 'rejected';
+export type EnrollmentStatus = 'pending' | 'approved' | 'rejected';
+
+export interface User {
+    id: string;
+    name: string;
+    email: string;
+    password: string;
+    role: Role;
+    studentNo?: string;
+    group?: string;
+    title?: string;
+    department?: string;
+    phone?: string;
+    status: UserStatus;
+    photo?: string;
+    createdAt: string;
+}
+
+export interface Enrollment {
+    id: string;
+    studentId: string;
+    courseId: string;
+    status: EnrollmentStatus;
+    requestedAt: string;
+    decidedAt?: string;
+    decidedBy?: string;
+    decisionNote?: string;
+}
+
+export interface Option { id: string; text: string }
+
+export interface Question {
+    id: string;
+    quizId: string;
+    lessonId: string;
+    topic: string;
+    text: string;
+    options: Option[];
+    correctOptionId: string;
+    explanation: string;
+}
+
+export interface Quiz {
+    id: string;
+    courseId: string;
+    orderNo: number;
+    title: string;
+    passScore: number;
+    timeLimitMin: number;
+    maxAttempts: number;
+    lessonIds: string[];
+    published: boolean;
+    openToAll: boolean;
+}
+
+export interface Lesson { id: string; courseId: string; orderNo: number; title: string; durationMin: number }
+
+export interface Course { id: string; name: string; code: string; teacherId: string; term: string }
+
+export interface Answer { questionId: string; optionId: string | null; correct: boolean }
+
+export interface Attempt {
+    id: string;
+    studentId: string;
+    quizId: string;
+    attemptNo: number;
+    startedAt: string;
+    submittedAt?: string;
+    score: number;
+    passed: boolean;
+    status: 'in_progress' | 'submitted' | 'expired';
+    durationSec: number;
+    answers: Answer[];
+    /** Set when the server closed the attempt automatically at the time limit. */
+    autoSubmitted?: boolean;
+    /** The exact questions this attempt answered, kept so review survives quiz edits. */
+    questions?: Question[];
+}
+
+export interface ActiveAttempt {
+    quizId: string;
+    startedAt: number;
+    answers: Record<string, string>;
+}
+
+export interface AttemptOverride {
+    studentId: string;
+    quizId: string;
+    maxAttempts: number;
+}
+
+export interface AppState {
+    users: User[];
+    quizzes: Quiz[];
+    questions: Question[];
+    editingQuizId: string | null;
+    enrollments: Enrollment[];
+    attempts: Attempt[];
+    attemptOverrides: AttemptOverride[];
+    sessionUserId: string | null;
+    activeAttempt: ActiveAttempt | null;
+    lastAttemptId: string | null;
+    selectedStudentId: string | null;
+    theme: 'dark' | 'light';
+    notice: string | null;
+}
