@@ -756,3 +756,4 @@ input:-webkit-autofill:active {
     .ms-actions { gap: 6px; }
 }
 .ms-attempt__late { margin-top: 6px; }
+.ms-stale { font-size: 11.5px; color: #F0B450; }

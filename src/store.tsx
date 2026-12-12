@@ -16,6 +16,8 @@ export type Store = {
     busy: boolean;
     ready: boolean;
     error: string | null;
+    /** When the data on screen was taken from the server, if it is a cached copy shown offline. */
+    dataAsOf: string | null;
     register: (input: { name: string; email: string; password: string; studentNo: string; phone: string }) => Promise<{ ok: boolean; errors: Record<string, string> }>;
     login: (email: string, password: string, role: 'student' | 'teacher') => Promise<LoginResult>;
     logout: () => Promise<void>;
@@ -42,6 +44,28 @@ export type Store = {
 };
 
 const StoreContext = createContext<Store | null>(null);
+
+// The last good snapshot from the server, so a phone with no connection still shows its content.
+const SNAPSHOT_KEY = 'mostawa.snapshot.v1';
+
+function readSnapshot(): { at: string; state: AppState } | null {
+    try {
+        const raw = localStorage.getItem(SNAPSHOT_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && parsed.state ? parsed : null;
+    } catch { return null; }
+}
+
+function writeSnapshot(state: AppState) {
+    try {
+        localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ at: new Date().toISOString(), state }));
+    } catch { /* storage full or blocked: the live app keeps working */ }
+}
+
+function clearSnapshot() {
+    try { localStorage.removeItem(SNAPSHOT_KEY); } catch { /* ignore */ }
+}
 
 const readSession = (key: string): string | null => {
     try { return window.sessionStorage.getItem(key); } catch { return null; }
@@ -77,6 +101,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const [notice, setNoticeState] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [dataAsOf, setDataAsOf] = useState<string | null>(null);
     const hydrated = useRef(false);
 
     useEffect(() => {
@@ -92,8 +117,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             const data = await call('/api/bootstrap', undefined, 'GET');
             setServer(data.state);
             setError(null);
+            setDataAsOf(null);
+            writeSnapshot(data.state);
         } catch (failure) {
             setError((failure as Error).message);
+            // No answer from the server: show the last snapshot rather than an empty platform.
+            const snapshot = readSnapshot();
+            if (snapshot) {
+                setServer(snapshot.state);
+                setDataAsOf(snapshot.at);
+            }
         }
     }, []);
 
@@ -148,6 +181,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const logout = useCallback(async () => {
         await call('/api/auth/logout', {});
+        clearSnapshot();
         setLastAttemptId(null); writeSession('mostawa.lastAttempt', null);
         setSelectedStudentId(null); writeSession('mostawa.student', null);
         await refresh();
@@ -217,6 +251,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         busy,
         ready: server !== null,
         error,
+        dataAsOf,
         register,
         login,
         logout,
@@ -271,7 +306,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setQuizPublished: async (quizId, published) => { await run(() => call('/api/quizzes/flags', { quizId, published })); },
         setQuizOpenToAll: async (quizId, openToAll) => { await run(() => call('/api/quizzes/flags', { quizId, openToAll })); },
         selectQuizForEdit: (quizId) => { setEditingQuizId(quizId); writeSession('mostawa.editing', quizId); },
-    }), [state, busy, server, error, register, login, logout, setTheme, startQuiz, answer, submitQuiz, decide, saveQuiz, run]);
+    }), [state, busy, server, error, dataAsOf, register, login, logout, setTheme, startQuiz, answer, submitQuiz, decide, saveQuiz, run]);
 
     return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

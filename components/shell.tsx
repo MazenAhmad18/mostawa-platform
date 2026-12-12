@@ -6,7 +6,7 @@ import { ForcePasswordChange } from './force-password';
 import { OfflineSync } from './offline-sync';
 
 export function Shell({ children }: { children: React.ReactNode }) {
-    const { state, setTheme, logout } = useStore();
+    const { state, setTheme, logout, dataAsOf } = useStore();
     const user = state.users.find((item) => item.id === state.sessionUserId);
     if (user?.mustChangePassword) return <ForcePasswordChange />;
     return <div className="ms-app" data-theme={state.theme} dir="rtl" lang="ar">
@@ -20,6 +20,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <footer className="ms-appfoot">
             <span>مستوى · منصة الاختبارات التفاعلية المتتابعة</span>
             <OfflineSync />
+            {dataAsOf ? <span className="ms-stale">نسخة محفوظة · آخر تحديث {new Date(dataAsOf).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })}</span> : null}
             <span>{user ? 'تقدمك محفوظ على السيرفر' : 'سجّل دخولك لتحفظ تقدمك'}</span>
         </footer>
     </div>;
