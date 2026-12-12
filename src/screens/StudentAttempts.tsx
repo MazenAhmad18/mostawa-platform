@@ -29,7 +29,7 @@ export function StudentAttempts() {
             title="محاولاتي"
             aside={<Link to="/student" className="ms-btn ms-btn--soft ms-btn--sm"><Icon name="right" size={15} /> رجوع للوحة</Link>}
         />
-        <div className="ms-metrics">
+        <div className="ms-metrics ms-metrics--three">
             <Metric icon="list" label="محاولات مسلّمة" value={toAr(attempts.length)} sub="في كل الاختبارات" />
             <Metric icon="check" label="محاولات ناجحة" value={toAr(passed)} sub="عدّت درجة الاجتياز" />
             <Metric icon="award" label="أفضل درجة" value={attempts.length ? pct(best) : '—'} sub="على كل المحاولات" />

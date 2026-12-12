@@ -228,6 +228,7 @@ body { background: #0B1728; }
 
 /* metrics grid */
 .ms-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+.ms-metrics--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ms-metrics .ms-bar { margin-top: 4px; }
 
 /* split layouts */

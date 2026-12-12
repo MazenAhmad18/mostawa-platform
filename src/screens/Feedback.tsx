@@ -6,6 +6,12 @@ import {
 } from '../logic';
 import { Bar, Donut, Icon, Pill } from '../ui';
 
+// Counted exactly the way the per-question marks below are: one row per question, correct only
+// when the attempt carries an answer for that question marked correct.
+function reviewRowsCount(attempt: { answers: { questionId: string; correct: boolean }[] }, questions: { id: string }[]): number {
+    return questions.filter((question) => !!attempt.answers.find((answer) => answer.questionId === question.id && answer.correct)).length;
+}
+
 export function Feedback({ attemptId, reviewOnly = false }: { attemptId?: string; reviewOnly?: boolean } = {}) {
     const { state, startQuiz } = useStore();
     const attempt = state.attempts.find((item) => item.id === (attemptId || state.lastAttemptId));
@@ -19,7 +25,8 @@ export function Feedback({ attemptId, reviewOnly = false }: { attemptId?: string
 
     const quiz = quizById(attempt.quizId)!;
     const questions = attempt.questions && attempt.questions.length ? attempt.questions : quizQuestions(attempt.quizId);
-    const correct = attempt.answers.filter((item) => item.correct).length;
+    // One source for every number on this page: the same rows the review marks below are built from.
+    const correct = reviewRowsCount(attempt, questions);
     const wrong = questions.length - correct;
     const weak = attemptWeakPoints(attempt, studentAttempts(state, attempt.studentId));
     const wrongRows = questions
