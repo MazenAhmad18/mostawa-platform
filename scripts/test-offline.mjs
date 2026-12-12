@@ -31,7 +31,7 @@ console.log('student', sid, 'quiz', quizId);
 
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 const page = await browser.newPage();
-await page.setViewport({ width: 390, height: 844 });
+await page.setViewport({ width: Number(process.env.WIDTH||390), height: 844 });
 const cdp = await page.createCDPSession();
 const dbDump = () => page.evaluate(() => new Promise((resolve) => {
     const req = indexedDB.open('mostawa-offline');
