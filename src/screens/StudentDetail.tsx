@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
 import {
@@ -8,7 +8,11 @@ import {
 import { Avatar, Bar, Icon, Metric, Pill, SectionHead } from '../ui';
 
 export function StudentDetail() {
-    const { state, setAttemptOverride } = useStore();
+    const { state, setAttemptOverride, updateStudentNumber } = useStore();
+    const [no, setNo] = useState('');
+    const [noMsg, setNoMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
+    const [savingNo, setSavingNo] = useState(false);
+    useEffect(() => { setNo(state.users.find((u) => u.id === state.selectedStudentId)?.studentNo || ''); setNoMsg(null); }, [state.selectedStudentId, state.users]);
     const student = state.users.find((user) => user.id === state.selectedStudentId);
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
 
@@ -42,7 +46,19 @@ export function StudentDetail() {
             <div className="ms-student-head__info">
                 <div className="ms-student-head__name">{student.name}</div>
                 <div className="ms-muted ms-small" dir="ltr">{student.email}</div>
-                <div className="ms-muted ms-small">الرقم الجامعي: {toAr(student.studentNo || '')}</div>
+                <div className="ms-noedit">
+                    <span className="ms-muted ms-small">الرقم الجامعي</span>
+                    <input className="ms-noedit__input" dir="ltr" inputMode="numeric" value={no}
+                        onChange={(event) => { setNo(event.target.value); setNoMsg(null); }} aria-label="الرقم الجامعي" />
+                    <button type="button" className="ms-btn ms-btn--soft ms-btn--xs" disabled={savingNo}
+                        onClick={async () => {
+                            setSavingNo(true);
+                            try { await updateStudentNumber(student.id, no.trim()); setNoMsg({ tone: 'ok', text: 'تم حفظ الرقم الجامعي.' }); }
+                            catch (failure) { setNoMsg({ tone: 'bad', text: (failure as Error).message }); }
+                            finally { setSavingNo(false); }
+                        }}>حفظ</button>
+                    {noMsg ? <span className={`ms-noedit__msg ${noMsg.tone === 'bad' ? 'is-bad' : 'is-ok'}`}>{noMsg.text}</span> : null}
+                </div>
             </div>
             <Pill tone={average !== null && average >= 68 ? 'good' : 'amber'}>{average !== null && average >= 68 ? 'أداء مستقر' : 'يحتاج متابعة'}</Pill>
         </div>

@@ -305,6 +305,25 @@ export async function decideEnrollment(user: SessionUser, enrollmentId: string, 
     await audit(user.id, `enrollment_${action}`, { enrollmentId, studentId: enrollment.student_id });
 }
 
+export async function updateStudentNumber(user: SessionUser, studentId: string, studentNoRaw: string) {
+    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    const model = await modelWithCatalog();
+    const student = model.users.find((item) => item.id === studentId);
+    if (!student || student.role !== 'student') throw new HttpError(404, 'الطالب مش موجود');
+    const { rows } = await query<{ course_id: string }>('select course_id from enrollments where student_id = $1 limit 1', [studentId]);
+    if (rows[0]) await requireTeacherCourse(user.id, rows[0].course_id);
+
+    const studentNo = String(studentNoRaw || '').trim();
+    const savedNo = (student.studentNo || '').trim();
+    if (studentNo === savedNo) return { studentNo: savedNo, changed: false };
+    if (!/^[0-9]{5,6}$/.test(studentNo)) throw new HttpError(400, 'الرقم الجامعي لازم يكون من ٥ إلى ٦ أرقام');
+    const taken = model.users.some((item) => item.id !== studentId && item.studentNo === studentNo);
+    if (taken) throw new HttpError(409, 'الرقم الجامعي مسجل لحساب تاني');
+    await query('update users set student_no = $2 where id = $1', [studentId, studentNo]);
+    await audit(user.id, 'student_number_update', { studentId, studentNo });
+    return { studentNo, changed: true };
+}
+
 const TEMP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 
 function temporaryPassword(): string {

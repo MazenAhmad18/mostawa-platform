@@ -22,6 +22,7 @@ export type Store = {
     setTheme: (theme: 'dark' | 'light') => void;
     startQuiz: (quizId: string, options?: { restart?: boolean }) => Promise<boolean>;
     setAttemptOverride: (studentId: string, quizId: string, maxAttempts: number | null) => Promise<void>;
+    updateStudentNumber: (studentId: string, studentNo: string) => Promise<void>;
     answer: (questionId: string, optionId: string) => Promise<{ ok: boolean; correct?: boolean }>;
     submitQuiz: () => Promise<Attempt | null>;
     approve: (enrollmentId: string) => Promise<void>;
@@ -223,6 +224,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         startQuiz,
         setAttemptOverride: async (studentId, quizId, maxAttempts) => {
             await run(() => call('/api/overrides', { studentId, quizId, maxAttempts }));
+        },
+        updateStudentNumber: async (studentId, studentNo) => {
+            await call('/api/students/update', { studentId, studentNo });
+            await refresh();
         },
         answer,
         submitQuiz,

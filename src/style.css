@@ -429,6 +429,12 @@ input:-webkit-autofill:active {
 /* student detail */
 .ms-student-head { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-bottom: 18px; flex-wrap: wrap; }
 .ms-student-head__info { display: flex; flex-direction: column; gap: 2px; }
+.ms-noedit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.ms-noedit__input { width: 110px; background: var(--panel-2); border: 1px solid var(--line-strong); color: var(--ink); border-radius: 9px; padding: 5px 9px; font-family: inherit; font-size: 12.5px; text-align: center; }
+.ms-noedit__input:focus { outline: none; border-color: var(--mint); }
+.ms-noedit__msg { font-size: 11.5px; }
+.ms-noedit__msg.is-bad { color: var(--red); }
+.ms-noedit__msg.is-ok { color: var(--mint-2); }
 .ms-student-head__name { font-size: 16px; font-weight: 700; }
 .ms-attempts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .ms-attempts li { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
