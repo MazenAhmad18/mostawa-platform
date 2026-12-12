@@ -93,7 +93,7 @@ export function TeacherHome() {
                         <h2 className="ms-h2">متابعة الطلاب</h2>
                         <div className="ms-muted ms-small">اضغط على أي طالب لعرض درجاته ومحاولاته ونقاط ضعفه</div>
                     </div>
-                    <div className="ms-chips">
+                    <div className="ms-chips ms-chips--filter">
                         {filters.map((item) => <button type="button" key={item.key}
                             className={`ms-filter ${filter === item.key ? 'is-active' : ''}`} onClick={() => setFilter(item.key)}>
                             {item.label}
@@ -132,7 +132,7 @@ export function TeacherHome() {
                     <div className="ms-chart">
                         {averages.map(({ quiz, average }) => <div className="ms-chart__col" key={quiz.id}>
                             <span className="ms-chart__value">{average === null ? '—' : pct(average)}</span>
-                            <div className="ms-chart__bar" style={{ height: `${Math.max(6, average ?? 0)}%` }} />
+                            <div className="ms-chart__track"><div className="ms-chart__bar" style={{ height: `${Math.max(2, average ?? 0)}%` }} /></div>
                             <span className="ms-chart__label"><span>اختبار</span><span>{toAr(quiz.orderNo)}</span></span>
                         </div>)}
                     </div>

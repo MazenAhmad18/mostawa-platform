@@ -61,7 +61,7 @@ export function ClassReport() {
 
             <section className="ms-report__block">
                 <h2>مصفوفة الدرجات لكل طالب</h2>
-                <div className="ms-table-wrap">
+                <div className="ms-table-wrap ms-table-wrap--matrix">
                     <table className="ms-table">
                         <thead><tr>
                             <th>الطالب</th>
@@ -96,7 +96,7 @@ export function ClassReport() {
                     <div className="ms-chart ms-chart--report">
                         {averages.map(({ quiz, average }) => <div className="ms-chart__col" key={quiz.id}>
                             <span className="ms-chart__value">{average === null ? '—' : pct(average)}</span>
-                            <div className="ms-chart__bar" style={{ height: `${Math.max(6, average ?? 0)}%` }} />
+                            <div className="ms-chart__track"><div className="ms-chart__bar" style={{ height: `${Math.max(2, average ?? 0)}%` }} /></div>
                             <span className="ms-chart__label">{quiz.title.replace(/^اختبار الوحدة [٠-٩]+: /, '')}</span>
                         </div>)}
                     </div>
