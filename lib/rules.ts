@@ -117,7 +117,7 @@ export async function updateProfile(userId: string, patch: Record<string, unknow
         const name = patch.name.trim();
         if (!name) throw new HttpError(400, 'الاسم مطلوب');
         if (name.replace(/\s/g, '').length < 3) throw new HttpError(400, 'الاسم لازم يكون ٣ أحرف على الأقل');
-        if (!/^[\u0600-\u06FFa-zA-Z\s]+$/.test(name)) throw new HttpError(400, 'الاسم حروف فقط بدون أرقام');
+        if (!/^[\u0600-\u06FFa-zA-Z\s.\-']+$/.test(name)) throw new HttpError(400, 'الاسم حروف فقط بدون أرقام (النقطة والشرطة مسموحين)');
         push('name', name);
     }
     if (typeof patch.phone === 'string') {

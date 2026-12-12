@@ -58,7 +58,7 @@ export function Profile() {
         const name = form.name.trim();
         if (!name) return setNotice({ tone: 'bad', text: 'الاسم مطلوب.' });
         if (name.replace(/\s/g, '').length < 3) return setNotice({ tone: 'bad', text: 'الاسم لازم يكون ٣ أحرف على الأقل.' });
-        if (!/^[\u0600-\u06FFa-zA-Z\s]+$/.test(name)) return setNotice({ tone: 'bad', text: 'الاسم حروف فقط بدون أرقام.' });
+        if (!/^[\u0600-\u06FFa-zA-Z\s.\-']+$/.test(name)) return setNotice({ tone: 'bad', text: 'الاسم حروف فقط بدون أرقام (النقطة والشرطة مسموحين).' });
         const phone = form.phone.trim();
         if (phone && !/^[0-9]{10,15}$/.test(phone)) return setNotice({ tone: 'bad', text: 'رقم الهاتف أرقام فقط، من ١٠ إلى ١٥ رقماً.' });
         if (!isTeacher) {
