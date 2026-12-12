@@ -18,6 +18,22 @@ export function Profile() {
         title: user?.title || '',
         department: user?.department || '',
     }));
+    // The signed-in user arrives after the first render, so the fields above start empty.
+    // Fill them once the user is really here, and again only if a different user opens the page.
+    const filledFor = React.useRef<string | null>(null);
+    React.useEffect(() => {
+        if (!user || filledFor.current === user.id) return;
+        filledFor.current = user.id;
+        setForm({
+            name: user.name || '',
+            phone: user.phone || '',
+            studentNo: user.studentNo || '',
+            group: user.group || '',
+            title: user.title || '',
+            department: user.department || '',
+        });
+    }, [user]);
+
     const [notice, setNotice] = useState<Notice>(null);
     const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
     const [pwNotice, setPwNotice] = useState<Notice>(null);
