@@ -33,6 +33,8 @@ export function Landing() {
     const weak = demoStudent ? studentWeakPoints(state, demoStudent.id).slice(0, 2) : [];
     const startHref = sessionUser ? (sessionUser.role === 'teacher' ? '/teacher' : '/student') : '/login';
     const passMark = quizzes[0]?.passScore ?? 68;
+    // A visitor can only enter the quizzes that are actually published.
+    const publishedCount = quizzes.filter((quiz) => quiz.published).length;
 
     // The nav can ask for a section from another page; scroll once the page has its data.
     React.useEffect(() => {
@@ -61,9 +63,9 @@ export function Landing() {
                     <Link to="/login" className="ms-btn ms-btn--outline">تسجيل الدخول</Link>
                 </div>
                 <div className="ms-stats">
-                    <Metric icon="file" label="اختبار متتابع" value={ready ? toAr(quizzes.length) : '—'} sub="في مقرر واحد" />
+                    <Metric icon="file" label="اختبارات متاحة الآن" value={ready ? `${toAr(publishedCount)} اختبارات` : '—'} sub="في مقرر واحد" />
                     <Metric icon="target" label="درجة الاجتياز المطلوبة" value={ready ? `${toAr(passMark)}٪` : '—'} sub="لكل اختبار وحدة" />
-                    <Metric icon="clock" label="تغذية راجعة فورية" value="فوري" sub="بعد كل محاولة" />
+                    <Metric icon="clock" label="تغذية راجعة" value="فورية" sub="بعد كل محاولة" />
                 </div>
             </div>
 
