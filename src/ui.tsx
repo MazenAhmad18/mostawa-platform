@@ -262,8 +262,8 @@ export function TopBar({ theme, onTheme, user, onLogout }: {
                     <Link to="/profile" className="ms-user" aria-label="بياناتي">
                         <Avatar name={user.name} photo={user.photo} size={30} /><span>{user.name}</span>
                     </Link>
-                    <button type="button" className="ms-btn ms-btn--ghost ms-btn--sm" onClick={onLogout}>
-                        <Icon name="logout" size={15} /> خروج
+                    <button type="button" className="ms-btn ms-btn--ghost ms-btn--sm ms-logout" onClick={onLogout} aria-label="خروج">
+                        <Icon name="logout" size={15} /> <span className="ms-logout__label">خروج</span>
                     </button>
                 </> : <>
                     <Link to="/login" className="ms-btn ms-btn--outline ms-btn--sm">تسجيل الدخول</Link>

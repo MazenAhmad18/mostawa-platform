@@ -462,7 +462,13 @@ input:-webkit-autofill:active {
     .ms-topbar__inner { padding: 8px 14px; gap: 12px; }
     .ms-brand__text small { display: none; }
     .ms-actions .ms-btn { padding: 8px 11px; font-size: 12px; }
-    .ms-user span:last-child { display: none; }
+    /* the signed-in name stays readable on phones: it truncates instead of disappearing */
+    .ms-user { padding-inline: 5px 10px; gap: 6px; min-width: 0; }
+    .ms-user span:last-child { display: inline-block; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ms-brand { gap: 8px; min-width: 0; }
+    .ms-brand__mark svg { width: 30px; height: 30px; }
+    .ms-brand__text strong { font-size: 16px; }
+    .ms-topbar__inner { gap: 10px; }
     .ms-hero { padding: 24px 0 20px; }
     .ms-stats, .ms-steps, .ms-metrics, .ms-quiz-preview { grid-template-columns: 1fr; }
     .ms-steps { gap: 10px; }
@@ -723,4 +729,21 @@ input:-webkit-autofill:active {
 }
 @media (max-width: 640px) {
     .ms-search { min-width: 100%; }
+}
+
+/* Offline exam: the download control on the quiz row, and the held-results note in the footer. */
+.ms-path__offline { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.ms-path__offline .ms-btn { white-space: nowrap; }
+.ms-sync {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; line-height: 1.5; padding: 5px 10px; border-radius: 999px;
+    background: rgba(240, 180, 80, .12); color: #F0B450; border: 1px solid rgba(240, 180, 80, .3);
+}
+
+@media (max-width: 430px) {
+    /* below 430 the logout label folds into the icon so the name keeps its room */
+    .ms-logout__label { display: none; }
+    .ms-logout { padding: 8px 9px; }
+    .ms-user span:last-child { max-width: 82px; font-size: 12px; }
+    .ms-theme { display: none; }
 }
