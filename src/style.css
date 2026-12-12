@@ -587,3 +587,13 @@ body { background: #0B1728; }
 /* per-student attempt overrides */
 .ms-attempt-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ms-attempt-ctl b { font-size: 13px; }
+
+/* Inline confirmation for destructive row actions (deleting a student). */
+.ms-confirm-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+.ms-confirm-row .ms-small { max-width: 230px; text-align: right; }

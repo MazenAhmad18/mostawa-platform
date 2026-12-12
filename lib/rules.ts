@@ -298,6 +298,28 @@ export async function decideEnrollment(user: SessionUser, enrollmentId: string, 
     await audit(user.id, `enrollment_${action}`, { enrollmentId, studentId: enrollment.student_id });
 }
 
+export async function deleteStudent(user: SessionUser, studentId: string) {
+    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    const target = (await query<{ id: string; name: string; role: string }>(
+        'select id, name, role from users where id = $1', [studentId])).rows[0];
+    if (!target) throw new HttpError(404, 'الطالب مش موجود');
+    if (target.role !== 'student') throw new HttpError(403, 'مينفعش تحذف حساب معلم');
+
+    const enrolled = (await query<{ id: string }>(
+        `select e.id from enrollments e join courses c on c.id = e.course_id
+          where e.student_id = $1 and c.teacher_id = $2`, [studentId, user.id])).rows[0];
+    if (!enrolled) throw new HttpError(403, 'الطالب ده مش في مقررك');
+
+    // The student's enrollment, attempts, answers, overrides and sessions go with the account
+    // through the foreign keys; the audit trail that named them is cleared so nothing dangles.
+    await tx(async (q) => {
+        await q(`delete from audit_log where actor_id = $1 or (detail->>'studentId') = $1`, [studentId]);
+        await q('delete from users where id = $1', [studentId]);
+    });
+    await audit(user.id, 'student_delete', { studentId, name: target.name });
+    return { id: target.id, name: target.name };
+}
+
 /* -------------------------------- quizzes ------------------------------- */
 
 export type QuizInput = Quiz & { id: string };

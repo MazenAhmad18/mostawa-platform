@@ -33,6 +33,7 @@ export type Store = {
     changePassword: (userId: string, current: string, next: string) => Promise<{ ok: boolean; error?: string }>;
     saveQuiz: (quiz: Quiz, questions: Question[]) => Promise<{ ok: boolean; error?: string }>;
     deleteQuiz: (quizId: string) => Promise<void>;
+    deleteStudent: (studentId: string) => Promise<{ ok: boolean; error?: string }>;
     setQuizPublished: (quizId: string, published: boolean) => Promise<void>;
     setQuizOpenToAll: (quizId: string, openToAll: boolean) => Promise<void>;
     selectQuizForEdit: (quizId: string | null) => void;
@@ -240,6 +241,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         },
         saveQuiz,
         deleteQuiz: async (quizId) => { await run(() => call('/api/quizzes/delete', { quizId })); },
+        deleteStudent: async (studentId) => {
+            try {
+                await call('/api/students/delete', { studentId });
+                await refresh();
+                return { ok: true };
+            } catch (failure) {
+                setError((failure as Error).message);
+                return { ok: false, error: (failure as Error).message };
+            }
+        },
         setQuizPublished: async (quizId, published) => { await run(() => call('/api/quizzes/flags', { quizId, published })); },
         setQuizOpenToAll: async (quizId, openToAll) => { await run(() => call('/api/quizzes/flags', { quizId, openToAll })); },
         selectQuizForEdit: (quizId) => { setEditingQuizId(quizId); writeSession('mostawa.editing', quizId); },
