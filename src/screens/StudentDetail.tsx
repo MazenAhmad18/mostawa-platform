@@ -12,7 +12,7 @@ export function StudentDetail() {
     const [no, setNo] = useState('');
     const [noMsg, setNoMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
     const [savingNo, setSavingNo] = useState(false);
-    useEffect(() => { setNo(state.users.find((u) => u.id === state.selectedStudentId)?.studentNo || ''); setNoMsg(null); }, [state.selectedStudentId, state.users]);
+    useEffect(() => { setNo(state.users.find((u) => u.id === state.selectedStudentId)?.studentNo || ''); setNoMsg(null); }, [state.selectedStudentId]); // eslint-disable-line react-hooks/exhaustive-deps
     const student = state.users.find((user) => user.id === state.selectedStudentId);
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
 
