@@ -15,6 +15,7 @@ create table if not exists users (
   phone         text,
   status        text not null default 'pending' check (status in ('pending', 'active', 'rejected')),
   photo         text,
+  must_change_password boolean not null default false,
   created_at    timestamptz not null default now()
 );
 create unique index if not exists users_email_unique on users (lower(email));

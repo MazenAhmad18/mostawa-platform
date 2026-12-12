@@ -15,6 +15,8 @@ export interface User {
     phone?: string;
     status: UserStatus;
     photo?: string;
+    /** Set by a teacher's password reset: the student must choose a new password before using the app. */
+    mustChangePassword?: boolean;
     createdAt: string;
 }
 

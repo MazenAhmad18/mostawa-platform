@@ -2,10 +2,12 @@
 import React from 'react';
 import { useStore } from '@/src/store';
 import { TopBar } from '@/src/ui';
+import { ForcePasswordChange } from './force-password';
 
 export function Shell({ children }: { children: React.ReactNode }) {
     const { state, setTheme, logout } = useStore();
     const user = state.users.find((item) => item.id === state.sessionUserId);
+    if (user?.mustChangePassword) return <ForcePasswordChange />;
     return <div className="ms-app" data-theme={state.theme} dir="rtl" lang="ar">
         <TopBar
             theme={state.theme}

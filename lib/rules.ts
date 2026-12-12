@@ -72,14 +72,20 @@ export async function loginAccount(email: string, password: string, role: 'stude
 }
 
 export async function changePassword(userId: string, current: string, next: string, keepTokenHash?: string) {
-    const { rows } = await query<any>('select password_hash from users where id = $1', [userId]);
+    const { rows } = await query<any>('select password_hash, must_change_password from users where id = $1', [userId]);
     if (!rows[0]) throw new HttpError(404, 'الحساب مش موجود');
-    if (!verifyPassword(current, rows[0].password_hash)) throw new HttpError(400, 'كلمة المرور الحالية غير صحيحة');
+    // A student whose password was reset by the teacher is inside a session that was created with
+    // the temporary password, so that session may set a new one without repeating it. Every other
+    // change still has to prove the current password.
+    const forced = Boolean(rows[0].must_change_password);
+    if (!forced && !verifyPassword(current, rows[0].password_hash)) {
+        throw new HttpError(400, 'كلمة المرور الحالية غير صحيحة');
+    }
     if (!next || next.length < 8 || !/[0-9]/.test(next) || !/[a-zA-Z]/.test(next)) {
         throw new HttpError(400, 'كلمة المرور الجديدة لازم تكون ٨ أحرف على الأقل وفيها حرف ورقم');
     }
-    if (next === current) throw new HttpError(400, 'كلمة المرور الجديدة لازم تختلف عن الحالية');
-    await query('update users set password_hash = $2 where id = $1', [userId, hashPassword(next)]);
+    if (!forced && next === current) throw new HttpError(400, 'كلمة المرور الجديدة لازم تختلف عن الحالية');
+    await query('update users set password_hash = $2, must_change_password = false where id = $1', [userId, hashPassword(next)]);
     // Sign out every other device; the session that made the change keeps working.
     if (keepTokenHash) {
         await query('delete from sessions where user_id = $1 and token_hash <> $2', [userId, keepTokenHash]);
@@ -296,6 +302,40 @@ export async function decideEnrollment(user: SessionUser, enrollmentId: string, 
             [enrollment.student_id, action === 'approve' ? 'active' : 'rejected']);
     });
     await audit(user.id, `enrollment_${action}`, { enrollmentId, studentId: enrollment.student_id });
+}
+
+const TEMP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+
+function temporaryPassword(): string {
+    const bytes = crypto.randomBytes(10);
+    let body = '';
+    for (const byte of bytes) body += TEMP_ALPHABET[byte % TEMP_ALPHABET.length];
+    // Guarantee the policy the login screen enforces: at least one letter and one digit.
+    return `Ms${body}7`;
+}
+
+export async function resetStudentPassword(user: SessionUser, studentId: string) {
+    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    const target = (await query<{ id: string; name: string; role: string }>(
+        'select id, name, role from users where id = $1', [studentId])).rows[0];
+    if (!target) throw new HttpError(404, 'الطالب مش موجود');
+    if (target.role !== 'student') throw new HttpError(403, 'كلمة مرور المعلم بتتغير من بياناتي، مش من هنا');
+
+    const enrolled = (await query<{ id: string }>(
+        `select e.id from enrollments e join courses c on c.id = e.course_id
+          where e.student_id = $1 and c.teacher_id = $2`, [studentId, user.id])).rows[0];
+    if (!enrolled) throw new HttpError(403, 'الطالب ده مش في مقررك');
+
+    const password = temporaryPassword();
+    await tx(async (q) => {
+        await q('update users set password_hash = $2, must_change_password = true where id = $1',
+            [studentId, hashPassword(password)]);
+        // Every existing session for that student ends, so the new password is the only way in.
+        await q('delete from sessions where user_id = $1', [studentId]);
+    });
+    await audit(user.id, 'student_password_reset', { studentId, name: target.name });
+    // Returned once, to the teacher who asked. It is never stored anywhere in readable form.
+    return { password, name: target.name };
 }
 
 export async function deleteStudent(user: SessionUser, studentId: string) {

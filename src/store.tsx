@@ -34,6 +34,7 @@ export type Store = {
     saveQuiz: (quiz: Quiz, questions: Question[]) => Promise<{ ok: boolean; error?: string }>;
     deleteQuiz: (quizId: string) => Promise<void>;
     deleteStudent: (studentId: string) => Promise<{ ok: boolean; error?: string }>;
+    resetStudentPassword: (studentId: string) => Promise<{ ok: boolean; password?: string; name?: string; error?: string }>;
     setQuizPublished: (quizId: string, published: boolean) => Promise<void>;
     setQuizOpenToAll: (quizId: string, openToAll: boolean) => Promise<void>;
     selectQuizForEdit: (quizId: string | null) => void;
@@ -241,6 +242,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         },
         saveQuiz,
         deleteQuiz: async (quizId) => { await run(() => call('/api/quizzes/delete', { quizId })); },
+        resetStudentPassword: async (studentId) => {
+            try {
+                const data = await call('/api/students/reset-password', { studentId });
+                return { ok: true, password: data.password, name: data.name };
+            } catch (failure) {
+                return { ok: false, error: (failure as Error).message };
+            }
+        },
         deleteStudent: async (studentId) => {
             try {
                 await call('/api/students/delete', { studentId });

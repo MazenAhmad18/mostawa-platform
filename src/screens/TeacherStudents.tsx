@@ -15,11 +15,13 @@ const filters = [
 ];
 
 export function TeacherStudents() {
-    const { state, selectStudent, deleteStudent } = useStore();
+    const { state, selectStudent, deleteStudent, resetStudentPassword } = useStore();
     const [filter, setFilter] = useState('all');
     const [confirming, setConfirming] = useState<string | null>(null);
     const [busyId, setBusyId] = useState<string | null>(null);
     const [note, setNote] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
+    const [resetting, setResetting] = useState<string | null>(null);
+    const [tempPassword, setTempPassword] = useState<{ studentId: string; name: string; password: string } | null>(null);
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
 
     if (!teacher || teacher.role !== 'teacher') {
@@ -90,7 +92,13 @@ export function TeacherStudents() {
                             <td><Pill tone={row.verdict.tone === 'good' ? 'good' : row.verdict.tone === 'ok' ? 'mint' : row.verdict.tone === 'warn' ? 'amber' : 'red'}>{row.verdict.label}</Pill></td>
                             <td className="ms-muted">{row.topWeak}</td>
                             <td>
-                                {confirming === row.student.id ? <span className="ms-confirm-row">
+                                {tempPassword && tempPassword.studentId === row.student.id ? <span className="ms-confirm-row">
+                                    <span className="ms-temp-pass">
+                                        <b dir="ltr">{tempPassword.password}</b>
+                                        <small>كلمة مرور مؤقتة لـ{tempPassword.name} — تظهر مرة واحدة بس. انسخها وسلّمها له، وهيطلب منه يغيّرها أول دخول.</small>
+                                    </span>
+                                    <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs" onClick={() => setTempPassword(null)}>تم</button>
+                                </span> : confirming === row.student.id ? <span className="ms-confirm-row">
                                     <span className="ms-muted ms-small">حذف {row.student.name}؟ هيخرج من المقرر وتتشال محاولاته ونتايجه نهائياً.</span>
                                     <button type="button" className="ms-btn ms-btn--danger ms-btn--xs" disabled={busyId === row.student.id}
                                         onClick={async () => {
@@ -106,11 +114,34 @@ export function TeacherStudents() {
                                     </button>
                                     <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs" disabled={busyId === row.student.id}
                                         onClick={() => setConfirming(null)}>إلغاء</button>
-                                </span> : <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs"
-                                    aria-label={`حذف ${row.student.name}`} title={`حذف ${row.student.name} من المقرر`}
-                                    onClick={() => { setNote(null); setConfirming(row.student.id); }}>
-                                    <Icon name="trash" size={14} /> حذف
-                                </button>}
+                                </span> : resetting === row.student.id ? <span className="ms-confirm-row">
+                                    <span className="ms-muted ms-small">كلمة مرور مؤقتة لـ{row.student.name}؟ هتظهر لك مرة واحدة، وهو هيتطلب منه يغيّرها أول دخول.</span>
+                                    <button type="button" className="ms-btn ms-btn--primary ms-btn--xs"
+                                        onClick={async () => {
+                                            const result = await resetStudentPassword(row.student.id);
+                                            setResetting(null);
+                                            if (result.ok && result.password) {
+                                                setTempPassword({ studentId: row.student.id, name: result.name || row.student.name, password: result.password });
+                                                setNote(null);
+                                            } else {
+                                                setNote({ tone: 'bad', text: result.error || 'مش قادرين نعمل كلمة مرور مؤقتة.' });
+                                            }
+                                        }}>
+                                        <Icon name="key" size={14} /> توليد
+                                    </button>
+                                    <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs" onClick={() => setResetting(null)}>إلغاء</button>
+                                </span> : <span className="ms-row-actions">
+                                    <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs"
+                                        aria-label={`كلمة مرور مؤقتة لـ${row.student.name}`} title={`كلمة مرور مؤقتة لـ${row.student.name}`}
+                                        onClick={() => { setNote(null); setTempPassword(null); setConfirming(null); setResetting(row.student.id); }}>
+                                        <Icon name="key" size={14} /> كلمة المرور
+                                    </button>
+                                    <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs"
+                                        aria-label={`حذف ${row.student.name}`} title={`حذف ${row.student.name} من المقرر`}
+                                        onClick={() => { setNote(null); setTempPassword(null); setResetting(null); setConfirming(row.student.id); }}>
+                                        <Icon name="trash" size={14} /> حذف
+                                    </button>
+                                </span>}
                             </td>
                         </tr>)}
                         {!visible.length ? <tr><td colSpan={6} className="ms-muted">مفيش طلاب في التصفية دي.</td></tr> : null}

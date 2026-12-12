@@ -22,6 +22,7 @@ function toUser(row: any): User {
         phone: row.phone ?? undefined,
         status: row.status,
         photo: row.photo ?? undefined,
+        mustChangePassword: Boolean(row.must_change_password),
         createdAt: iso(row.created_at),
     };
 }
