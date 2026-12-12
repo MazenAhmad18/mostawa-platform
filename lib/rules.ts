@@ -375,6 +375,11 @@ export async function saveQuiz(user: SessionUser, quiz: QuizInput, questions: Qu
     const timeLimitMin = Math.max(1, Math.min(180, Math.round(Number(quiz.timeLimitMin) || 0)));
     const maxAttempts = Math.max(1, Math.min(20, Math.round(Number(quiz.maxAttempts) || 0)));
     const orderNo = Math.max(1, Math.min(99, Math.round(Number(quiz.orderNo) || 1)));
+    // One quiz per unit number: say which quiz already holds it instead of failing on the index.
+    const clash = (await query<{ title: string }>(
+        'select title from quizzes where course_id = $1 and order_no = $2 and id <> $3',
+        [quiz.courseId, orderNo, quiz.id])).rows[0];
+    if (clash) throw new HttpError(409, `الوحدة رقم ${orderNo} محجوزة لاختبار «${clash.title}» — اختار ترتيب تاني.`);
 
     const seen = new Set<string>();
     const cleanQuestions = questions.map((question, index) => {
@@ -412,6 +417,11 @@ export async function saveQuiz(user: SessionUser, quiz: QuizInput, questions: Qu
                    pass_score = excluded.pass_score, time_limit_min = excluded.time_limit_min,
                    max_attempts = excluded.max_attempts, published = excluded.published, open_to_all = excluded.open_to_all`,
             [quiz.id, quiz.courseId, orderNo, title, passScore, timeLimitMin, maxAttempts, Boolean(quiz.published), Boolean(quiz.openToAll)]);
+
+        // The pass mark the teacher just saved is the mark these attempts are judged by,
+        // so a change shows up on the student's path instead of leaving a stale verdict.
+        await q(`update attempts set passed = (coalesce(score, 0) >= $2)
+                 where quiz_id = $1 and status = 'submitted'`, [quiz.id, passScore]);
 
         await q('delete from quiz_lessons where quiz_id = $1', [quiz.id]);
         for (const lessonId of quiz.lessonIds || []) {
