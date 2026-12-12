@@ -1,5 +1,4 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from '../../components/nav';
+import React, { useMemo, useState } from 'react';import { Link } from '../../components/nav';
 import { useStore } from '../store';
 import { allQuizzes, questionCount, quizById, quizQuestions, toAr } from '../logic';
 import { Icon, Pill, SectionHead } from '../ui';
@@ -18,7 +17,7 @@ function emptyQuestion(topic: string): DraftQuestion {
 }
 
 export function TeacherQuizEdit() {
-    const { state, saveQuiz, selectQuizForEdit, setAttemptOverride } = useStore();
+    const { state, ready, saveQuiz, selectQuizForEdit, setAttemptOverride } = useStore();
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
     const editing = state.editingQuizId ? quizById(state.editingQuizId) : undefined;
     const overrides = editing ? state.attemptOverrides.filter((item) => item.quizId === editing.id) : [];
@@ -49,6 +48,31 @@ export function TeacherQuizEdit() {
     const [errors, setErrors] = useState<string[]>([]);
     const [saved, setSaved] = useState(false);
 
+    // The quiz arrives from the server after the first render, so the fields above start
+    // on their defaults. Fill the form once the quiz is really here, and again if the
+    // teacher opens a different quiz — never over a form they are already editing.
+    const filledFor = React.useRef<string | null>(null);
+    React.useEffect(() => {
+        if (!editing || filledFor.current === editing.id) return;
+        filledFor.current = editing.id;
+        setTitle(editing.title);
+        setOrderNo(editing.orderNo);
+        setPassScore(editing.passScore);
+        setMaxAttempts(editing.maxAttempts);
+        setTimeLimitMin(editing.timeLimitMin);
+        setPublished(editing.published);
+        setOpenToAll(editing.openToAll);
+        const existing = quizQuestions(editing.id);
+        setDraft(existing.length ? existing.map((question) => ({
+            id: question.id,
+            topic: question.topic,
+            text: question.text,
+            options: question.options.map((option) => ({ id: option.id, text: option.text })),
+            correctId: question.correctOptionId,
+            explanation: question.explanation || '',
+        })) : [emptyQuestion('')]);
+    }, [editing]);
+
     const totalOptions = useMemo(() => draft.reduce((sum, question) => sum + question.options.length, 0), [draft]);
 
     if (!teacher || teacher.role !== 'teacher') {
@@ -56,6 +80,12 @@ export function TeacherQuizEdit() {
             <h2 className="ms-h2">سجّل دخولك كمعلم</h2>
             <p className="ms-muted">تعديل الاختبارات متاح لحساب المعلم فقط.</p>
             <Link to="/login" className="ms-btn ms-btn--primary">تسجيل الدخول</Link>
+        </div></div>;
+    }
+
+    if (!ready) {
+        return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">
+            <p className="ms-muted">جارٍ تحميل بيانات الاختبار…</p>
         </div></div>;
     }
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { jumpTo } from '../ui';
 import {
     bestScore, currentUnit, nextLockedQuiz, orderedQuizzes, passedCount, progressPercent, questionCount, quizQuestions, quizState,
     studentWeakPoints, toAr, lessonById, pct,
@@ -14,7 +15,7 @@ const steps = [
 ];
 
 export function Landing() {
-    const { state } = useStore();
+    const { state, ready } = useStore();
     const quizzes = orderedQuizzes();
     const sessionUser = state.users.find((user) => user.id === state.sessionUserId);
     const demoStudent = sessionUser && sessionUser.role === 'student'
@@ -33,6 +34,16 @@ export function Landing() {
     const startHref = sessionUser ? (sessionUser.role === 'teacher' ? '/teacher' : '/student') : '/login';
     const passMark = quizzes[0]?.passScore ?? 68;
 
+    // The nav can ask for a section from another page; scroll once the page has its data.
+    React.useEffect(() => {
+        if (!ready) return;
+        let wanted: string | null = null;
+        try { wanted = window.sessionStorage.getItem('mostawa.jump'); } catch { wanted = null; }
+        if (!wanted) return;
+        try { window.sessionStorage.removeItem('mostawa.jump'); } catch { /* ignore */ }
+        jumpTo(wanted);
+    }, [ready]);
+
     return <div className="ms-page">
         <section className="ms-hero">
             <div className="ms-hero__copy">
@@ -50,8 +61,8 @@ export function Landing() {
                     <Link to="/login" className="ms-btn ms-btn--outline">تسجيل الدخول</Link>
                 </div>
                 <div className="ms-stats">
-                    <Metric icon="file" label="اختبار متتابع" value={toAr(quizzes.length)} sub="في مقرر واحد" />
-                    <Metric icon="target" label="درجة الاجتياز المطلوبة" value={`${toAr(passMark)}٪`} sub="لكل اختبار وحدة" />
+                    <Metric icon="file" label="اختبار متتابع" value={ready ? toAr(quizzes.length) : '—'} sub="في مقرر واحد" />
+                    <Metric icon="target" label="درجة الاجتياز المطلوبة" value={ready ? `${toAr(passMark)}٪` : '—'} sub="لكل اختبار وحدة" />
                     <Metric icon="clock" label="تغذية راجعة فورية" value="فوري" sub="بعد كل محاولة" />
                 </div>
             </div>
@@ -64,8 +75,8 @@ export function Landing() {
                     </div>
                     <Bar value={progress} />
                     <div className="ms-preview__meta">
-                        <span>{pct(progress)}</span>
-                        <span>{toAr(passed)} من {toAr(quizzes.length)} اختبارات</span>
+                        <span>{ready ? pct(progress) : '—'}</span>
+                        <span>{ready ? `${toAr(passed)} من ${toAr(quizzes.length)} اختبارات` : 'جارٍ التحميل…'}</span>
                     </div>
 
                     <div className="ms-preview__block">
@@ -108,11 +119,11 @@ export function Landing() {
         </section>
 
         <section className="ms-band" id="ms-course">
-            <SectionHead eyebrow="المقرر" title="مقرر قواعد البيانات — مسار من ٥ اختبارات" aside={
+            <SectionHead eyebrow="المقرر" title={ready ? `مسار المقرر — ${toAr(quizzes.length)} اختبارات متتابعة` : 'مسار المقرر'} aside={
                 <Link to="/login" className="ms-btn ms-btn--outline ms-btn--sm">دخول المقرر</Link>
             } />
             <div className="ms-quiz-preview" id="ms-quizzes">
-                {quizzes.map((quiz) => {
+                {ready ? quizzes.map((quiz) => {
                     const st = demoStudent ? quizState(state, demoStudent.id, quiz.id) : 'available';
                     const score = demoStudent ? bestScore(state, demoStudent.id, quiz.id) : null;
                     return <div className={`ms-quiz-chip ms-quiz-chip--${st}`} key={quiz.id}>
@@ -120,7 +131,7 @@ export function Landing() {
                         <span className="ms-quiz-chip__t">{quiz.title.replace(/^اختبار الوحدة [٠-٩]+: /, '')}</span>
                         <span className="ms-quiz-chip__s">{st === 'passed' ? `${pct(score ?? 0)} ✓` : st === 'locked' ? 'مقفول' : st === 'failed' ? 'لم يُجتز' : 'متاح'}</span>
                     </div>;
-                })}
+                }) : <div className="ms-empty-inline ms-quiz-preview__empty">جارٍ تحميل وحدات المقرر…</div>}
             </div>
         </section>
 

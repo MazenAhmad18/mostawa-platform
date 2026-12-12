@@ -1,6 +1,6 @@
 
 // Public nav links land on the landing page sections that describe them.
-function jumpTo(id: string) {
+export function jumpTo(id: string) {
     let tries = 0;
     const run = () => {
         const target = document.getElementById(id);
@@ -206,6 +206,13 @@ export function PhotoPicker({ name, photo, onChange }: { name: string; photo?: s
     </div>;
 }
 
+// From another page the section only exists after the landing page mounts, so remember
+// which one was asked for and let the landing page scroll once its data is there.
+export function jumpFromOtherPage(id: string) {
+    try { window.sessionStorage.setItem('mostawa.jump', id); } catch { /* ignore */ }
+    window.location.assign('/');
+}
+
 export function TopBar({ theme, onTheme, user, onLogout }: {
     theme: 'dark' | 'light';
     onTheme: () => void;
@@ -234,8 +241,14 @@ export function TopBar({ theme, onTheme, user, onLogout }: {
                     <NavLink to="/profile" end>بياناتي</NavLink>
                 </> : <>
                     <NavLink to="/" end>الرئيسية</NavLink>
-                    <Link to="/" onClick={() => jumpTo('ms-quizzes')}>الاختبارات</Link>
-                    <Link to="/" onClick={() => jumpTo('ms-course')}>المقررات</Link>
+                    <Link to="/#ms-quizzes" onClick={(event: React.MouseEvent) => {
+                        event.preventDefault();
+                        if (window.location.pathname === '/') jumpTo('ms-quizzes'); else jumpFromOtherPage('ms-quizzes');
+                    }}>الاختبارات</Link>
+                    <Link to="/#ms-course" onClick={(event: React.MouseEvent) => {
+                        event.preventDefault();
+                        if (window.location.pathname === '/') jumpTo('ms-course'); else jumpFromOtherPage('ms-course');
+                    }}>المقررات</Link>
                     <Link to="/login">لوحة تقدمي</Link>
                 </>}
             </nav>

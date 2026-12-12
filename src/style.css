@@ -604,10 +604,12 @@ body { background: #0B1728; }
 .ms-temp-pass b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; font-size: 15px; color: var(--mint, #43C0AF); }
 .ms-temp-pass small { color: var(--muted, #93a4b8); font-size: 11.5px; line-height: 1.5; max-width: 260px; }
 
-/* Graduation project identity block on the landing page. */
+/* Graduation project identity block on the landing page.
+   The supervisor sits on his own full-width strip and the five team members share
+   one deliberate row on desktop, so no card is left stranded on a row of its own. */
 .ms-team__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
     margin-top: 18px;
 }
@@ -620,13 +622,28 @@ body { background: #0B1728; }
     flex-direction: column;
     gap: 4px;
 }
-.ms-team__card--lead { border-color: rgba(67, 192, 175, 0.45); background: rgba(67, 192, 175, 0.08); }
+.ms-team__card--lead {
+    grid-column: 1 / -1;
+    border-color: rgba(67, 192, 175, 0.45);
+    background: rgba(67, 192, 175, 0.08);
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4px 12px;
+    text-align: center;
+    padding: 14px 18px;
+}
+.ms-team__card--lead .ms-team__name { font-size: 17px; }
+.ms-team__card--lead .ms-team__meta { flex-basis: 100%; }
 .ms-team__role { font-size: 11.5px; color: var(--mint, #43C0AF); letter-spacing: 0.02em; }
 .ms-team__name { font-size: 16px; font-weight: 700; }
 .ms-team__meta { font-size: 12px; color: var(--muted, #93a4b8); line-height: 1.6; }
 .ms-team__foot { margin-top: 16px; font-size: 12px; color: var(--muted, #93a4b8); text-align: center; }
-@media (max-width: 520px) {
+.ms-quiz-preview__empty { grid-column: 1 / -1; }
+@media (max-width: 1023px) {
     .ms-team__grid { grid-template-columns: 1fr; }
+    .ms-team__card--lead { justify-content: center; }
 }
 
 .ms-report__toolbar {
