@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
 import { allowedAttempts, formatClock, quizById, quizQuestions, toAr } from '../logic';
@@ -24,7 +24,9 @@ export function QuizRun() {
     }
 
     const quiz = active ? quizById(active.quizId) : undefined;
-    const questions = useMemo(() => (active ? quizQuestions(active.quizId) : []), [active?.quizId]);
+    // Read the catalogue on every render: the server only reveals a question's correct answer
+    // once it has been answered, and a cached copy would keep the hidden version forever.
+    const questions = active ? quizQuestions(active.quizId) : [];
     const remaining = active && quiz ? quiz.timeLimitMin * 60 - Math.floor((Date.now() - active.startedAt) / 1000) : 0;
 
     useEffect(() => {
