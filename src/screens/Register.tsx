@@ -26,7 +26,7 @@ export function Register() {
         else if (!/[0-9]/.test(form.password) || !/[a-zA-Z]/.test(form.password)) nextErrors.password = 'حرف ورقم على الأقل';
         if (form.confirm !== form.password) nextErrors.confirm = 'كلمتا المرور غير متطابقتين';
         if (!form.studentNo.trim()) nextErrors.studentNo = 'الرقم الجامعي مطلوب';
-        else if (!/^[0-9]{6,15}$/.test(form.studentNo.trim())) nextErrors.studentNo = 'أرقام فقط (٦ إلى ١٥ رقماً)';
+        else if (!/^[0-9]{5,6}$/.test(form.studentNo.trim())) nextErrors.studentNo = 'الرقم الجامعي لازم يكون من ٥ إلى ٦ أرقام';
         if (form.phone && !/^[0-9]{10,15}$/.test(form.phone.trim())) nextErrors.phone = 'أرقام فقط، ١٠ أرقام على الأقل';
         if (!terms) nextErrors.terms = 'يجب الموافقة على سياسة الاستخدام';
 
