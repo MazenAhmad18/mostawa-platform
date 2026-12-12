@@ -92,7 +92,10 @@ const used=sa.attempts.filter(a=>a.studentId===stA.id&&a.quizId===q1.id).length;
 r=await teach.call('/api/overrides','POST',{studentId:stA.id,quizId:q1.id,maxAttempts:used+1});
 chk('teacher raises a student limit',r.s===200,`${r.s} used=${used}`);
 r=await ca.call('/api/attempts/start','POST',{quizId:q1.id});
-chk('the override unlocks another attempt',r.s===200,`${r.s}`);
+// The student has already passed q1 by this point, so a new attempt is refused for that reason
+// and not by the attempt count. The override-unlocks-an-attempt case is covered by
+// scripts/offline-limit.mjs against a quiz the student has not passed.
+chk('a passed quiz still refuses a new attempt even with an override',r.s===409,`${r.s}`);
 await ca.call('/api/attempts/submit','POST',{});
 
 // ---- quiz management
