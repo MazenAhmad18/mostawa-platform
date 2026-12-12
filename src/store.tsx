@@ -235,6 +235,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         changePassword: async (userId, current, next) => {
             try {
                 await call('/api/auth/password', { current, next });
+                // A student who was forced to change a temporary password only leaves that
+                // screen once the reloaded state says the change is done.
+                await refresh();
                 return { ok: true };
             } catch (failure) {
                 return { ok: false, error: (failure as Error).message };
