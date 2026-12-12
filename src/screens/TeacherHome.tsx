@@ -76,7 +76,7 @@ export function TeacherHome() {
         <div className="ms-metrics">
             <Metric icon="users" label="طلاب مُفعّلون" value={toAr(students.length)} sub={`${toAr(students.length)} من المجموعة`} />
             <Metric icon="clock" label="بانتظار الموافقة" value={toAr(pending.length)} sub="طلبات جديدة تحتاج قرارك" />
-            <Metric icon="trend" label="متوسط أداء الفصل" value={classAvg === null ? '—' : pct(classAvg)} sub="محسوب من المحاولات المسلّمة">
+            <Metric icon="trend" label="متوسط أداء الفصل" value={classAvg === null ? '—' : pct(classAvg)} sub="متوسط درجات كل طالب">
                 <Bar value={classAvg ?? 0} />
             </Metric>
             {!quizzes.length
@@ -127,12 +127,13 @@ export function TeacherHome() {
 
             <aside className="ms-side">
                 <div className="ms-card">
-                    <h2 className="ms-h2">متوسط درجات الفصل لكل اختبار</h2>
+                    <h2 className="ms-h2">متوسط درجات كل اختبار</h2>
+                    <div className="ms-muted ms-small">متوسط المحاولات المسلّمة في كل اختبار لوحده — مش متوسط الفصل اللي فوق</div>
                     <div className="ms-chart">
                         {averages.map(({ quiz, average }) => <div className="ms-chart__col" key={quiz.id}>
                             <span className="ms-chart__value">{average === null ? '—' : pct(average)}</span>
                             <div className="ms-chart__bar" style={{ height: `${Math.max(6, average ?? 0)}%` }} />
-                            <span className="ms-chart__label">و{toAr(quiz.orderNo)}</span>
+                            <span className="ms-chart__label"><span>اختبار</span><span>{toAr(quiz.orderNo)}</span></span>
                         </div>)}
                     </div>
                     <div className="ms-chart__axis">الاختبارات من ١ إلى {toAr(averages.length)}</div>
