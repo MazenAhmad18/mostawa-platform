@@ -374,7 +374,20 @@ body { background: #0B1728; }
 .ms-field input:focus, .ms-field textarea:focus { outline: none; border-color: var(--mint); }
 .ms-field input.is-error { border-color: var(--red); }
 .ms-field__box { display: flex; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 11px; padding: 0 12px; color: var(--ink-3); }
-.ms-field__box input { border: 0; background: transparent; padding: 11px 0; }
+.ms-field__box input { border: 0; background: transparent; padding: 11px 0; flex: 1 1 auto; min-width: 0; width: auto; }
+
+/* Chrome paints an autofilled field with its own light background, which on this dark theme
+   turns the box white and washes the value out. Keep the app's fill, text and caret instead,
+   so a field looks like a field whether it is typed, autofilled, focused or empty. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+    -webkit-text-fill-color: var(--ink);
+    -webkit-box-shadow: 0 0 0 1000px var(--panel-2) inset;
+    caret-color: var(--ink);
+    transition: background-color 9999s ease-in-out 0s;
+}
 .ms-error { color: var(--red); font-size: 11px; font-style: normal; }
 .ms-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
 .ms-check input { accent-color: var(--mint); width: 15px; height: 15px; }
