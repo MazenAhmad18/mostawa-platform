@@ -3,6 +3,7 @@ import React from 'react';
 import { useStore } from '@/src/store';
 import { TopBar } from '@/src/ui';
 import { ForcePasswordChange } from './force-password';
+import { OfflineSync } from './offline-sync';
 
 export function Shell({ children }: { children: React.ReactNode }) {
     const { state, setTheme, logout } = useStore();
@@ -18,6 +19,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <main className="ms-main">{children}</main>
         <footer className="ms-appfoot">
             <span>مستوى · منصة الاختبارات التفاعلية المتتابعة</span>
+            <OfflineSync />
             <span>{user ? 'تقدمك محفوظ على السيرفر' : 'سجّل دخولك لتحفظ تقدمك'}</span>
         </footer>
     </div>;

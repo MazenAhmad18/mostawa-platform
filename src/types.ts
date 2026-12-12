@@ -93,6 +93,12 @@ export interface Attempt {
     autoSubmitted?: boolean;
     /** The exact questions this attempt answered, kept so review survives quiz edits. */
     questions?: Question[];
+    /** 'offline' when the attempt was opened on a device to be taken without a connection. */
+    mode?: 'online' | 'offline';
+    /** Set when the result reached the server after the deadline the server had issued. */
+    late?: boolean;
+    /** Server-issued deadline for an offline attempt. */
+    deadlineAt?: string;
 }
 
 export interface ActiveAttempt {

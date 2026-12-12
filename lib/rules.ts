@@ -146,7 +146,16 @@ export async function updateProfile(userId: string, patch: Record<string, unknow
 
 /* ------------------------------- attempts ------------------------------- */
 
-export async function startAttempt(user: SessionUser, quizId: string, restart: boolean): Promise<string> {
+const OFFLINE_GRACE_SEC = 120;
+
+type OpenedAttempt = { id: string; token: string | null; deadlineAt: string | null };
+
+/**
+ * Opens (or reuses) an attempt. The online path passes no deviceId and behaves exactly as before.
+ * The offline path binds the attempt to one device and stamps a server-side deadline, so a result
+ * that arrives later can be recognised as late even though the clock ran on the phone.
+ */
+async function openAttempt(user: SessionUser, quizId: string, restart: boolean, deviceId?: string): Promise<OpenedAttempt> {
     if (user.role !== 'student') throw new HttpError(403, 'ده إجراء للطلاب فقط');
     if (user.status !== 'active') throw new HttpError(403, 'حسابك مش مُفعّل لسه');
 
@@ -161,7 +170,27 @@ export async function startAttempt(user: SessionUser, quizId: string, restart: b
 
     const open = model.attempts.find((attempt) => attempt.studentId === user.id && attempt.quizId === quizId && attempt.status === 'in_progress');
     if (open) {
-        if (!restart) return open.id;
+        if (deviceId) {
+            const { rows: existing } = await query<any>('select device_id, offline_token, deadline_at from attempts where id = $1', [open.id]);
+            const row = existing[0];
+            if (row && row.device_id && row.device_id !== deviceId) {
+                throw new HttpError(409, 'الاختبار ده مفتوح على جهاز تاني. اقفله من الجهاز الأول أو سلّمه قبل ما تفتحه هنا.');
+            }
+            if (!restart) {
+                // Same device asking again: hand back the same attempt, token and deadline.
+                let token = row?.offline_token ?? null;
+                let deadline = row?.deadline_at ?? null;
+                if (!token || !deadline) {
+                    token = crypto.randomBytes(24).toString('hex');
+                    deadline = new Date(Date.now() + (quiz.timeLimitMin * 60 + OFFLINE_GRACE_SEC) * 1000);
+                    await query("update attempts set mode = 'offline', device_id = $2, offline_token = $3, deadline_at = $4 where id = $1",
+                        [open.id, deviceId, token, deadline]);
+                }
+                return { id: open.id, token, deadlineAt: new Date(deadline).toISOString() };
+            }
+        } else if (!restart) {
+            return { id: open.id, token: null, deadlineAt: null };
+        }
         await query('delete from attempts where id = $1 and status = $2', [open.id, 'in_progress']);
         model.attempts = model.attempts.filter((attempt) => attempt.id !== open.id);
     }
@@ -179,18 +208,167 @@ export async function startAttempt(user: SessionUser, quizId: string, restart: b
         [user.id, quizId]
     );
     const id = newId('a');
+    const token = deviceId ? crypto.randomBytes(24).toString('hex') : null;
+    const deadline = deviceId ? new Date(Date.now() + (quiz.timeLimitMin * 60 + OFFLINE_GRACE_SEC) * 1000) : null;
     try {
-        await query('insert into attempts (id, student_id, quiz_id, attempt_no) values ($1,$2,$3,$4)',
-            [id, user.id, quizId, rows[0].next]);
+        await query(
+            `insert into attempts (id, student_id, quiz_id, attempt_no, mode, device_id, offline_token, deadline_at)
+             values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+            [id, user.id, quizId, rows[0].next, deviceId ? 'offline' : 'online', deviceId ?? null, token, deadline]
+        );
     } catch (error) {
         // A simultaneous start already opened one: use it instead of failing.
         const again = (await query<{ id: string }>(
             "select id from attempts where student_id = $1 and quiz_id = $2 and status = 'in_progress'", [user.id, quizId])).rows[0];
-        if (again) return again.id;
+        if (again) {
+            if (deviceId) {
+                const { rows: row2 } = await query<any>('select device_id, offline_token, deadline_at from attempts where id = $1', [again.id]);
+                const existing = row2[0];
+                if (existing?.device_id && existing.device_id !== deviceId) {
+                    throw new HttpError(409, 'الاختبار ده مفتوح على جهاز تاني. اقفله من الجهاز الأول أو سلّمه قبل ما تفتحه هنا.');
+                }
+                return { id: again.id, token: existing?.offline_token ?? null, deadlineAt: existing?.deadline_at ? new Date(existing.deadline_at).toISOString() : null };
+            }
+            return { id: again.id, token: null, deadlineAt: null };
+        }
         throw error;
     }
-    await audit(user.id, 'attempt_start', { quizId, attemptId: id });
-    return id;
+    await audit(user.id, deviceId ? 'attempt_start_offline' : 'attempt_start', { quizId, attemptId: id });
+    return { id, token, deadlineAt: deadline ? deadline.toISOString() : null };
+}
+
+export async function startAttempt(user: SessionUser, quizId: string, restart: boolean): Promise<string> {
+    const opened = await openAttempt(user, quizId, restart);
+    return opened.id;
+}
+
+export type OfflineQuestion = {
+    id: string; position: number; topic: string; text: string; explanation: string; lessonId: string;
+    options: { id: string; text: string }[]; correctOptionId: string;
+};
+
+export type OfflinePackage = {
+    attemptId: string; token: string; deadlineAt: string; deviceId: string;
+    quiz: { id: string; title: string; timeLimitMin: number; passScore: number };
+    questions: OfflineQuestion[];
+};
+
+/**
+ * Hands the device everything it needs to run the quiz with no connection: the questions, the
+ * answer key (the same feedback the online exam already shows after each answer), and a token
+ * the server can later match to this one attempt.
+ */
+export async function downloadOfflineQuiz(user: SessionUser, quizId: string, deviceId: string): Promise<OfflinePackage> {
+    if (!deviceId || deviceId.length < 8) throw new HttpError(400, 'معرّف الجهاز ناقص');
+    const opened = await openAttempt(user, quizId, false, deviceId);
+    if (!opened.token || !opened.deadlineAt) throw new HttpError(409, 'مش قادرين نجهز نسخة أوفلاين للمحاولة دي');
+
+    const model = await modelWithCatalog();
+    const quiz = model.quizzes.find((item) => item.id === quizId)!;
+    const questions = model.questions
+        .filter((question) => question.quizId === quizId)
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+        .map((question) => ({
+            id: question.id,
+            position: question.position ?? 0,
+            topic: question.topic,
+            text: question.text,
+            explanation: question.explanation || '',
+            lessonId: question.lessonId || '',
+            options: question.options.map((option) => ({ id: option.id, text: option.text })),
+            correctOptionId: question.correctOptionId,
+        }));
+    await audit(user.id, 'offline_download', { quizId, attemptId: opened.id, deviceId });
+    return {
+        attemptId: opened.id,
+        token: opened.token,
+        deadlineAt: opened.deadlineAt,
+        deviceId,
+        quiz: { id: quiz.id, title: quiz.title, timeLimitMin: quiz.timeLimitMin, passScore: quiz.passScore },
+        questions,
+    };
+}
+
+/**
+ * Takes a result the phone held while it had no connection. The score is recomputed from the
+ * server's own answer key, never from anything the phone claims. A second sync of the same
+ * token writes nothing and returns what was already stored.
+ */
+export async function syncOfflineAttempt(
+    user: SessionUser,
+    token: string,
+    answers: { questionId: string; optionId: string | null }[],
+    clientDurationSec: number
+) {
+    if (user.role !== 'student') throw new HttpError(403, 'ده إجراء للطلاب فقط');
+    if (!token) throw new HttpError(400, 'التوكن ناقص');
+
+    const { rows } = await query<any>('select * from attempts where offline_token = $1', [token]);
+    const attempt = rows[0];
+    if (!attempt) throw new HttpError(404, 'المحاولة دي مش معروفة على السيرفر');
+    if (attempt.student_id !== user.id) throw new HttpError(403, 'المحاولة دي مش بتاعتك');
+    if (attempt.status === 'submitted') {
+        return {
+            alreadySynced: true, attemptId: attempt.id, score: attempt.score ?? 0,
+            passed: Boolean(attempt.passed), late: Boolean(attempt.late),
+        };
+    }
+
+    const model = await modelWithCatalog();
+    const quiz = model.quizzes.find((item) => item.id === attempt.quiz_id);
+    if (!quiz) throw new HttpError(404, 'الاختبار مش موجود');
+    const questions = model.questions.filter((question) => question.quizId === quiz.id);
+    if (!questions.length) throw new HttpError(409, 'الاختبار مفيهوش أسئلة');
+
+    const deadline = attempt.deadline_at ? new Date(attempt.deadline_at).getTime() : null;
+    const late = deadline !== null && Date.now() > deadline;
+    const chosen = new Map<string, string | null>();
+    (Array.isArray(answers) ? answers : []).forEach((answer) => {
+        if (answer && typeof answer.questionId === 'string') chosen.set(answer.questionId, answer.optionId ?? null);
+    });
+
+    let correctCount = 0;
+    for (const question of questions) {
+        const optionId = chosen.get(question.id) ?? null;
+        const option = question.options.find((item) => item.id === optionId) || null;
+        const correct = Boolean(option) && option!.id === question.correctOptionId;
+        if (correct) correctCount += 1;
+        const correctOption = question.options.find((item) => item.id === question.correctOptionId);
+        await query(
+            `insert into attempt_answers
+               (attempt_id, question_id, option_id, correct, position, topic, lesson_id,
+                question_text, explanation, options, correct_option_id, chosen_text, correct_text)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+             on conflict (attempt_id, question_id) do nothing`,
+            [attempt.id, question.id, option ? option.id : null, correct, question.position ?? null, question.topic,
+             question.lessonId || null, question.text, question.explanation || '',
+             JSON.stringify(question.options), question.correctOptionId, option ? option.text : null,
+             correctOption ? correctOption.text : null]
+        );
+    }
+
+    const score = Math.round((correctCount / questions.length) * 100);
+    const passed = score >= quiz.passScore;
+    const limitSec = quiz.timeLimitMin * 60;
+    const durationSec = Math.max(0, Math.min(limitSec, Math.round(Number(clientDurationSec) || 0)));
+
+    const { rows: done } = await query<{ id: string }>(
+        `update attempts
+            set status = 'submitted', submitted_at = now(), score = $2, passed = $3,
+                duration_sec = $4, auto_submitted = false, late = $5, snapshot = $6
+          where id = $1 and status = 'in_progress'
+          returning id`,
+        [attempt.id, score, passed, durationSec, late, JSON.stringify(snapshotOf(questions))]
+    );
+    if (!done.length) {
+        const again = (await query<any>('select score, passed, late from attempts where id = $1', [attempt.id])).rows[0];
+        return {
+            alreadySynced: true, attemptId: attempt.id, score: again?.score ?? 0,
+            passed: Boolean(again?.passed), late: Boolean(again?.late),
+        };
+    }
+    await audit(user.id, 'attempt_sync_offline', { attemptId: attempt.id, score, passed, late });
+    return { alreadySynced: false, attemptId: attempt.id, score, passed, late, correct: correctCount, total: questions.length };
 }
 
 function snapshotOf(questions: Question[]) {

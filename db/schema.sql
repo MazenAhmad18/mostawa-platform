@@ -114,6 +114,11 @@ create table if not exists attempts (
   status       text not null default 'in_progress' check (status in ('in_progress', 'submitted')),
   duration_sec integer not null default 0,
   auto_submitted boolean not null default false,
+  mode         text not null default 'online',
+  device_id    text,
+  deadline_at  timestamptz,
+  offline_token text,
+  late         boolean not null default false,
   snapshot     jsonb,
   unique (student_id, quiz_id, attempt_no)
 );

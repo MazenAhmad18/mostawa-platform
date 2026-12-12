@@ -741,9 +741,15 @@ input:-webkit-autofill:active {
 }
 
 @media (max-width: 430px) {
-    /* below 430 the logout label folds into the icon so the name keeps its room */
+    /* The logo and the wordmark give up a few pixels so the name and the theme toggle both fit. */
+    .ms-brand__mark svg { width: 26px; height: 26px; }
+    .ms-brand__text strong { font-size: 15px; }
+    .ms-brand { gap: 6px; }
+    .ms-topbar__inner { gap: 8px; }
+    .ms-user { padding-inline: 4px 8px; gap: 5px; }
+    .ms-user span:last-child { max-width: 96px; font-size: 12px; }
+    .ms-theme { width: 32px; height: 32px; padding: 0; }
     .ms-logout__label { display: none; }
-    .ms-logout { padding: 8px 9px; }
-    .ms-user span:last-child { max-width: 82px; font-size: 12px; }
-    .ms-theme { display: none; }
+    .ms-logout { padding: 8px 8px; }
+    .ms-actions { gap: 6px; }
 }

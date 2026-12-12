@@ -87,6 +87,9 @@ export async function loadModel(): Promise<Model> {
         status: row.status,
         durationSec: row.duration_sec ?? 0,
         autoSubmitted: Boolean(row.auto_submitted),
+        mode: (row.mode ?? 'online') as 'online' | 'offline',
+        late: Boolean(row.late),
+        deadlineAt: row.deadline_at ? iso(row.deadline_at) : undefined,
         answers: answerRows.filter((answer: any) => answer.attempt_id === row.id).map((answer: any) => ({
             questionId: answer.question_id,
             optionId: answer.option_id ?? null,
