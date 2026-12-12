@@ -67,6 +67,23 @@ for (const attempt of attempts) {
             [attempt.id, answer.questionId, answer.optionId, answer.correct, attempt.submittedAt]);
     }
 }
+// Answers are stored as self-contained snapshots, exactly as the app records them at runtime.
+await exec(`
+  update attempt_answers aa
+     set position          = q.position,
+         topic             = q.topic,
+         lesson_id         = q.lesson_id,
+         question_text     = q.text,
+         explanation       = q.explanation,
+         options           = (select jsonb_agg(jsonb_build_object('id', o.id, 'text', o.text) order by o.position)
+                                from options o where o.question_id = q.id),
+         correct_option_id = (select o.id from options o where o.question_id = q.id and o.is_correct limit 1),
+         chosen_text       = (select o.text from options o where o.id = aa.option_id),
+         correct_text      = (select o.text from options o where o.question_id = q.id and o.is_correct limit 1)
+    from questions q
+   where q.id = aa.question_id;
+`);
+
 const counts = await query(`select
     (select count(*) from users) as users,
     (select count(*) from quizzes) as quizzes,

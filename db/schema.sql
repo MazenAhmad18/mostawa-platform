@@ -119,12 +119,25 @@ create table if not exists attempts (
 -- One open attempt at a time per student and quiz: a double click cannot start two.
 create unique index if not exists attempts_one_open on attempts (student_id, quiz_id) where status = 'in_progress';
 
+-- An answer is immutable evidence: it carries its own copy of the question it answered,
+-- so editing or deleting a quiz can never erase or rewrite what a student actually chose.
+-- question_id and option_id are plain identifiers on purpose: no foreign key to questions or
+-- options, because those rows are replaced whenever a teacher saves a quiz.
 create table if not exists attempt_answers (
-  attempt_id  text not null references attempts(id) on delete cascade,
-  question_id text not null references questions(id) on delete cascade,
-  option_id   text references options(id) on delete set null,
-  correct     boolean not null default false,
-  answered_at timestamptz not null default now(),
+  attempt_id        text not null references attempts(id) on delete cascade,
+  question_id       text not null,
+  option_id         text,
+  correct           boolean not null default false,
+  answered_at       timestamptz not null default now(),
+  position          integer,
+  topic             text,
+  lesson_id         text,
+  question_text     text,
+  explanation       text,
+  options           jsonb,
+  correct_option_id text,
+  chosen_text       text,
+  correct_text      text,
   primary key (attempt_id, question_id)
 );
 

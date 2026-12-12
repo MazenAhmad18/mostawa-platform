@@ -54,6 +54,7 @@ export async function loadModel(): Promise<Model> {
     const questions: Question[] = questionRows.map((row: any) => ({
         id: row.id,
         quizId: row.quiz_id,
+        position: row.position,
         lessonId: row.lesson_id ?? '',
         topic: row.topic,
         text: row.text,
@@ -89,6 +90,14 @@ export async function loadModel(): Promise<Model> {
             questionId: answer.question_id,
             optionId: answer.option_id ?? null,
             correct: Boolean(answer.correct),
+            questionText: answer.question_text ?? undefined,
+            chosenText: answer.chosen_text ?? undefined,
+            correctText: answer.correct_text ?? undefined,
+            correctOptionId: answer.correct_option_id ?? undefined,
+            explanation: answer.explanation ?? undefined,
+            topic: answer.topic ?? undefined,
+            lessonId: answer.lesson_id ?? undefined,
+            options: answer.options ?? undefined,
         })),
         questions: row.snapshot?.questions ?? undefined,
     }));

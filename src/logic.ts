@@ -65,6 +65,13 @@ export function quizQuestions(quizId: string): Question[] {
     return catalog.questions.filter((question) => question.quizId === quizId);
 }
 
+// An attempt carries the questions it actually answered. Using them keeps review and analytics
+// correct even after the teacher edits the quiz or replaces its questions.
+export function attemptQuestions(attempt: Attempt): Question[] {
+    if (attempt.questions && attempt.questions.length) return attempt.questions;
+    return quizQuestions(attempt.quizId);
+}
+
 export function lessonById(id: string): Lesson | undefined {
     return lessons.find((lesson) => lesson.id === id);
 }
@@ -167,7 +174,7 @@ export function attemptWeakPoints(attempt: Attempt, history?: Attempt[]): WeakPo
     const perTopic = new Map<string, { topic: string; lessonId: string; total: number; wrong: number; wrongHere: number }>();
 
     scope.forEach((item) => {
-        quizQuestions(item.quizId).forEach((question) => {
+        attemptQuestions(item).forEach((question) => {
             const answer = item.answers.find((entry) => entry.questionId === question.id);
             const entry = perTopic.get(question.topic) || { topic: question.topic, lessonId: question.lessonId, total: 0, wrong: 0, wrongHere: 0 };
             entry.total += 1;
@@ -199,7 +206,7 @@ export function studentWeakPoints(state: AppState, studentId: string): WeakPoint
 
     const wrongInLatest = new Map<string, { topic: string; lessonId: string; wrongCount: number }>();
     latestByQuiz.forEach((attempt) => {
-        quizQuestions(attempt.quizId).forEach((question) => {
+        attemptQuestions(attempt).forEach((question) => {
             const answer = attempt.answers.find((entry) => entry.questionId === question.id);
             if (!answer || !answer.correct) {
                 const entry = wrongInLatest.get(question.topic) || { topic: question.topic, lessonId: question.lessonId, wrongCount: 0 };
@@ -211,7 +218,7 @@ export function studentWeakPoints(state: AppState, studentId: string): WeakPoint
 
     const totals = new Map<string, { total: number; wrong: number }>();
     attempts.forEach((attempt) => {
-        quizQuestions(attempt.quizId).forEach((question) => {
+        attemptQuestions(attempt).forEach((question) => {
             const answer = attempt.answers.find((entry) => entry.questionId === question.id);
             const entry = totals.get(question.topic) || { total: 0, wrong: 0 };
             entry.total += 1;

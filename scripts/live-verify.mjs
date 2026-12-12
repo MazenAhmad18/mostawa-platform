@@ -1,0 +1,45 @@
+import puppeteer from 'puppeteer-core';
+const BASE = 'https://mostawa.vercel.app';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const body = async (p) => (await p.evaluate(() => document.body.innerText)).replace(/\n+/g, ' | ');
+
+const c = await browser.createBrowserContext();
+const t = await c.newPage();
+await t.setViewport({ width: 1280, height: 1100 });
+await t.goto(BASE + '/login', { waitUntil: 'networkidle2' });
+await t.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'معلم'); b?.click(); });
+await sleep(400);
+await t.type('input[type=email]', 'mosad@std.asu.edu.eg');
+await t.type('input[type=password]', 'mostawa2026');
+await t.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'دخول'); b?.click(); });
+await sleep(2500);
+await t.goto(BASE + '/teacher', { waitUntil: 'networkidle2' });
+await sleep(1500);
+const dash = await body(t);
+console.log('dashboard:', dash.match(/طلاب مُفعّلون[^|]*\|[^|]*/)?.[0], '|', dash.match(/نسبة الاجتياز[^|]*\|[^|]*/)?.[0], '|', dash.match(/متوسط أداء الفصل[^|]*\|[^|]*/)?.[0], '|', dash.match(/بانتظار الموافقة[^|]*\|[^|]*/)?.[0]);
+console.log('test accounts visible on dashboard:', /live\.check/.test(dash));
+await t.screenshot({ path: '/downloads/mostawa-live/14-after-cleanup-dashboard.png', fullPage: true });
+
+await t.goto(BASE + '/teacher/students/requests', { waitUntil: 'networkidle2' });
+await sleep(1500);
+const req = await body(t);
+console.log('pending pill:', req.match(/([٠-٩]+) طلبات جديدة/)?.[0], '| test accounts in requests page:', /live\.check/.test(req));
+const decisions = req.split('آخر قراراتك')[1] || '';
+console.log('decisions list mentions test accounts:', /live\.check/.test(decisions), '| decisions sample:', decisions.replace(/\s+/g, ' ').slice(0, 200));
+await t.screenshot({ path: '/downloads/mostawa-live/15-after-cleanup-requests.png', fullPage: true });
+
+const c2 = await browser.createBrowserContext();
+const s = await c2.newPage();
+await s.setViewport({ width: 1280, height: 1000 });
+await s.goto(BASE + '/login', { waitUntil: 'networkidle2' });
+await sleep(600);
+await s.type('input[type=email]', 'mazen.ahmad@std.asu.edu.eg');
+await s.type('input[type=password]', 'mostawa2026');
+await s.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'دخول'); b?.click(); });
+await sleep(2500);
+await s.goto(BASE + '/student', { waitUntil: 'networkidle2' });
+await sleep(1500);
+const sd = await body(s);
+console.log('student login:', sd.includes('مازن') ? 'ok' : 'FAILED', '|', sd.match(/التقدم الكلي[^|]*\|[^|]*/)?.[0], '|', sd.match(/الاختبارات المكتملة[^|]*\|[^|]*/)?.[0]);
+await browser.close();

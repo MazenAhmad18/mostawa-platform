@@ -188,9 +188,9 @@ export async function startAttempt(user: SessionUser, quizId: string, restart: b
 
 function snapshotOf(questions: Question[]) {
     return { questions: questions.map((question) => ({
-        id: question.id, quizId: question.quizId, lessonId: question.lessonId, topic: question.topic,
-        text: question.text, explanation: question.explanation, options: question.options,
-        correctOptionId: question.correctOptionId,
+        id: question.id, quizId: question.quizId, position: question.position, lessonId: question.lessonId,
+        topic: question.topic, text: question.text, explanation: question.explanation,
+        options: question.options, correctOptionId: question.correctOptionId,
     })) };
 }
 
@@ -247,10 +247,19 @@ export async function answerQuestion(user: SessionUser, questionId: string, opti
     if (!option) throw new HttpError(400, 'الاختيار مش من ضمن السؤال');
 
     const correct = option.id === question.correctOptionId;
+    const correctOption = question.options.find((item) => item.id === question.correctOptionId);
+    // The answer keeps its own copy of the question, the options, the explanation and both texts.
+    // Question rows are replaced whenever a teacher saves the quiz, so nothing here may depend on
+    // those rows still existing: the student's choice has to outlive them.
     const inserted = await query(
-        `insert into attempt_answers (attempt_id, question_id, option_id, correct)
-         values ($1,$2,$3,$4) on conflict (attempt_id, question_id) do nothing returning question_id`,
-        [attempt.id, questionId, optionId, correct]
+        `insert into attempt_answers
+           (attempt_id, question_id, option_id, correct, position, topic, lesson_id,
+            question_text, explanation, options, correct_option_id, chosen_text, correct_text)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+         on conflict (attempt_id, question_id) do nothing returning question_id`,
+        [attempt.id, questionId, optionId, correct, question.position ?? null, question.topic,
+         question.lessonId || null, question.text, question.explanation || '',
+         JSON.stringify(question.options), question.correctOptionId, option.text, correctOption?.text ?? null]
     );
     if (!inserted.rows.length) throw new HttpError(409, 'الإجابة اتقفلت بعد التأكيد ومينفعش تتغير');
     return { correct, correctOptionId: question.correctOptionId, explanation: question.explanation };

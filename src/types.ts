@@ -34,6 +34,7 @@ export interface Option { id: string; text: string }
 export interface Question {
     id: string;
     quizId: string;
+    position?: number;
     lessonId: string;
     topic: string;
     text: string;
@@ -59,7 +60,20 @@ export interface Lesson { id: string; courseId: string; orderNo: number; title: 
 
 export interface Course { id: string; name: string; code: string; teacherId: string; term: string }
 
-export interface Answer { questionId: string; optionId: string | null; correct: boolean }
+export interface Answer {
+    questionId: string;
+    optionId: string | null;
+    correct: boolean;
+    // Recorded with the answer so it survives the quiz being edited or its questions replaced.
+    questionText?: string;
+    chosenText?: string;
+    correctText?: string;
+    correctOptionId?: string;
+    explanation?: string;
+    topic?: string;
+    lessonId?: string;
+    options?: Option[];
+}
 
 export interface Attempt {
     id: string;
