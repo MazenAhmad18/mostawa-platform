@@ -127,7 +127,8 @@ export async function updateProfile(userId: string, patch: Record<string, unknow
     }
     if (typeof patch.studentNo === 'string' && user.role === 'student') {
         const studentNo = patch.studentNo.trim();
-        if (!/^[0-9]{6,15}$/.test(studentNo)) throw new HttpError(400, 'الرقم الجامعي أرقام فقط (٦ إلى ١٥ رقماً)');
+        const savedNo = (user.studentNo || '').trim();
+        if (studentNo !== savedNo && !/^[0-9]{5,6}$/.test(studentNo)) throw new HttpError(400, 'الرقم الجامعي لازم يكون من ٥ إلى ٦ أرقام');
         const taken = model.users.some((item) => item.id !== userId && item.studentNo === studentNo);
         if (taken) throw new HttpError(409, 'الرقم الجامعي مسجل لحساب تاني');
         push('student_no', studentNo);
