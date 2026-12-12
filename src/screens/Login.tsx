@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
 import { demoCredentials } from '../data';
@@ -6,6 +7,7 @@ import { Icon, Logo, PasswordInput } from '../ui';
 
 export function Login() {
     const { state, login } = useStore();
+    const router = useRouter();
     const [role, setRole] = useState<'student' | 'teacher'>('student');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -30,7 +32,11 @@ export function Login() {
         if (!result.ok) {
             setError(result.error || 'تعذّر تسجيل الدخول');
             setPending(result.status === 'pending');
+            return;
         }
+        // Straight into the dashboard: making someone press a second button after signing in
+        // reads as a stuck screen.
+        router.replace(role === 'teacher' ? '/teacher' : '/student');
     };
 
     const fill = (kind: 'student' | 'teacher') => {
