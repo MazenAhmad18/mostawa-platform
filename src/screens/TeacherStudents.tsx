@@ -17,6 +17,7 @@ const filters = [
 export function TeacherStudents() {
     const { state, selectStudent, deleteStudent, resetStudentPassword } = useStore();
     const [filter, setFilter] = useState('all');
+    const [query, setQuery] = useState('');
     const [confirming, setConfirming] = useState<string | null>(null);
     const [busyId, setBusyId] = useState<string | null>(null);
     const [note, setNote] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
@@ -39,7 +40,15 @@ export function TeacherStudents() {
         const points = studentWeakPoints(state, student.id);
         return { student, avg, verdict, topWeak: points[0]?.topic || '—' };
     }).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
-    const visible = filter === 'all' ? rows : rows.filter((row) => row.verdict.tone === filter);
+    const needle = query.trim().toLowerCase();
+    const visible = rows.filter((row) => {
+        const matchesState = filter === 'all' || row.verdict.tone === filter;
+        const matchesQuery = !needle
+            || row.student.name.toLowerCase().includes(needle)
+            || row.student.email.toLowerCase().includes(needle)
+            || (row.student.studentNo || '').includes(needle);
+        return matchesState && matchesQuery;
+    });
 
     return <div className="ms-page">
         <SectionHead
@@ -64,9 +73,17 @@ export function TeacherStudents() {
             <div className="ms-card__head ms-card__head--wrap">
                 <div>
                     <h2 className="ms-h2">قائمة الطلاب المفعّلين</h2>
-                    <div className="ms-muted ms-small">{toAr(rows.length)} طالباً · اضغط على أي طالب لعرض درجاته ومحاولاته ونقاط ضعفه</div>
+                    <div className="ms-muted ms-small">
+                        {toAr(visible.length)} من {toAr(rows.length)} طالباً{query.trim() ? ` · بحث: «${query.trim()}»` : ''} · اضغط على أي طالب لعرض درجاته ومحاولاته ونقاط ضعفه
+                    </div>
                 </div>
-                <div className="ms-chips">
+                <div className="ms-chips ms-chips--filter">
+                    <label className="ms-search">
+                        <Icon name="list" size={15} />
+                        <input type="search" value={query} placeholder="ابحث بالاسم أو البريد أو الرقم الجامعي"
+                            aria-label="بحث في الطلاب" onChange={(event) => setQuery(event.target.value)} />
+                        {query ? <button type="button" className="ms-search__clear" aria-label="مسح البحث" onClick={() => setQuery('')}>×</button> : null}
+                    </label>
                     {filters.map((item) => <button type="button" key={item.key}
                         className={`ms-filter ${filter === item.key ? 'is-active' : ''}`} onClick={() => setFilter(item.key)}>
                         {item.label}

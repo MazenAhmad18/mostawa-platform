@@ -603,3 +603,70 @@ body { background: #0B1728; }
 .ms-temp-pass { display: flex; flex-direction: column; gap: 2px; text-align: right; }
 .ms-temp-pass b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; font-size: 15px; color: var(--mint, #43C0AF); }
 .ms-temp-pass small { color: var(--muted, #93a4b8); font-size: 11.5px; line-height: 1.5; max-width: 260px; }
+
+/* Graduation project identity block on the landing page. */
+.ms-team__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+}
+.ms-team__card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.ms-team__card--lead { border-color: rgba(67, 192, 175, 0.45); background: rgba(67, 192, 175, 0.08); }
+.ms-team__role { font-size: 11.5px; color: var(--mint, #43C0AF); letter-spacing: 0.02em; }
+.ms-team__name { font-size: 16px; font-weight: 700; }
+.ms-team__meta { font-size: 12px; color: var(--muted, #93a4b8); line-height: 1.6; }
+.ms-team__foot { margin-top: 16px; font-size: 12px; color: var(--muted, #93a4b8); text-align: center; }
+@media (max-width: 520px) {
+    .ms-team__grid { grid-template-columns: 1fr; }
+}
+
+.ms-report__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+/* Search box for the students list. */
+.ms-chips--filter { align-items: center; }
+.ms-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 6px 10px;
+    min-width: 240px;
+}
+.ms-search input {
+    background: transparent;
+    border: 0;
+    outline: none;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    width: 100%;
+}
+.ms-search input::placeholder { color: var(--muted, #93a4b8); }
+.ms-search__clear {
+    background: transparent;
+    border: 0;
+    color: var(--muted, #93a4b8);
+    font-size: 16px;
+    cursor: pointer;
+    line-height: 1;
+}
+@media (max-width: 640px) {
+    .ms-search { min-width: 100%; }
+}

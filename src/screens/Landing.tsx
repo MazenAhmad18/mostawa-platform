@@ -36,17 +36,18 @@ export function Landing() {
     return <div className="ms-page">
         <section className="ms-hero">
             <div className="ms-hero__copy">
-                <div className="ms-eyebrow">منصة تعليمية للاختبارات التفاعلية</div>
+                <div className="ms-eyebrow">جامعة عين شمس · كلية التربية النوعية · قسم تكنولوجيا التعليم</div>
                 <h1 className="ms-hero__title">اختبر نفسك في كل مستوى،<br />وما تتعثرش إلا وأنت جاهز</h1>
                 <p className="ms-hero__lead">
-                    منصة «مستوى» بتقسم المقرر لاختبارات متتابعة، والطالب ما بيدخلش اختبار إلا بعد ما يعدّي اللي قبله
-                    بالدرجة المطلوبة. وبعد كل محاولة بيوصله تقرير فوري بنقاط ضعفه والدروس اللي لازم يراجعها.
+                    «مستوى» منصة اختبارات تفاعلية متتابعة لمقرر <b>تحليل وتصميم نظم المعلومات</b>: بتقسم المقرر لاختبارات
+                    متتابعة، والطالب ما بيدخلش اختبار إلا بعد ما يعدّي اللي قبله بالدرجة المطلوبة، وبعد كل محاولة بيوصله
+                    تقرير فوري بنقاط ضعفه والدروس اللي لازم يراجعها.
                 </p>
                 <div className="ms-hero__actions">
                     <Link to={startHref} className="ms-btn ms-btn--primary">
                         <Icon name="play" size={16} /> {isReal ? 'كمّل من لوحتك' : 'ابدأ الاختبار الأول'}
                     </Link>
-                    <Link to="/login" className="ms-btn ms-btn--outline">استعراض المقررات</Link>
+                    <Link to="/login" className="ms-btn ms-btn--outline">تسجيل الدخول</Link>
                 </div>
                 <div className="ms-stats">
                     <Metric icon="file" label="اختبار متتابع" value={toAr(quizzes.length)} sub="في مقرر واحد" />
@@ -120,6 +121,31 @@ export function Landing() {
                         <span className="ms-quiz-chip__s">{st === 'passed' ? `${pct(score ?? 0)} ✓` : st === 'locked' ? 'مقفول' : st === 'failed' ? 'لم يُجتز' : 'متاح'}</span>
                     </div>;
                 })}
+            </div>
+        </section>
+
+        <section className="ms-band ms-team" id="ms-team">
+            <SectionHead
+                eyebrow="مشروع تخرج"
+                title="الفريق والمشرف"
+                aside={<Link to="/login" className="ms-btn ms-btn--primary ms-btn--sm">
+                    <Icon name="play" size={15} /> ابدأ من تسجيل الدخول
+                </Link>}
+            />
+            <div className="ms-team__grid">
+                <article className="ms-team__card ms-team__card--lead">
+                    <div className="ms-team__role">إشراف</div>
+                    <div className="ms-team__name">د. مسعد</div>
+                    <div className="ms-team__meta">مشرف المشروع · قسم تكنولوجيا التعليم</div>
+                </article>
+                {['مازن أحمد', 'يوسف السيد', 'مرام حسين', 'اسراء محمد', 'يوسف فؤاد'].map((name) => <article className="ms-team__card" key={name}>
+                    <div className="ms-team__role">فريق العمل</div>
+                    <div className="ms-team__name">{name}</div>
+                    <div className="ms-team__meta">كلية التربية النوعية · جامعة عين شمس</div>
+                </article>)}
+            </div>
+            <div className="ms-team__foot">
+                مشروع تخرج — قسم تكنولوجيا التعليم، كلية التربية النوعية، جامعة عين شمس · مقرر تحليل وتصميم نظم المعلومات
             </div>
         </section>
 

@@ -33,6 +33,12 @@ export function ClassReport() {
 
     return <div className="ms-page">
         <div className="ms-report">
+            <div className="ms-report__toolbar">
+                <a href="/api/reports/class-xlsx" className="ms-btn ms-btn--primary ms-btn--sm" download>
+                    <Icon name="file" size={15} /> تحميل النتائج Excel
+                </a>
+                <span className="ms-muted ms-small">ملف Excel فيه كل طالب: محاولاته، متوسطه، الاختبارات اللي اجتازها، ودرجته في كل وحدة.</span>
+            </div>
             <header className="ms-report__head">
                 <div className="ms-report__brand"><Logo size={34} /><div><strong>مستوى</strong><small>منصة الاختبارات التفاعلية المتتابعة</small></div></div>
                 <div className="ms-report__meta">
