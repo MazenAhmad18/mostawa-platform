@@ -27,7 +27,7 @@ const capture=async(name)=>{
   const d=await diag();
   fs.writeFileSync(`${TXT}/${name}-${d.w}.txt`,d.text);
   fs.writeFileSync(`${TXT}/${name}-${d.w}.json`,JSON.stringify({...d,text:undefined},null,1));
-  const f=`${OUT}/160-${name}-${d.w}.png`;
+  const f=`${OUT}/${process.env.PREFIX||'160'}-${name}-${d.w}.png`;
   await p.screenshot({path:f,fullPage:true});
   console.log(name, d.path, 'ovf', d.overflow, 'uncl', d.unclipped.length, 'trunc', d.trunc.length, 'empty', d.emptyCards.length);
 };
