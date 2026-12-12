@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
-import { demoCredentials } from '../data';
 import { Icon, Logo, PasswordInput } from '../ui';
 
 export function Login() {
@@ -37,14 +36,6 @@ export function Login() {
         // Straight into the dashboard: making someone press a second button after signing in
         // reads as a stuck screen.
         router.replace(role === 'teacher' ? '/teacher' : '/student');
-    };
-
-    const fill = (kind: 'student' | 'teacher') => {
-        setRole(kind);
-        setEmail(demoCredentials[kind].email);
-        setPassword(demoCredentials[kind].password);
-        setError(null);
-        setPending(false);
     };
 
     return <div className="ms-page ms-page--auth">
@@ -106,16 +97,6 @@ export function Login() {
                     <li><Icon name="shield" size={16} /> المعلم: يوافق على طلبات الالتحاق، ويتابع أداء المجموعة والتقارير.</li>
                     <li><Icon name="lock" size={16} /> الحساب الجديد ما بيفتحش قبل موافقة المعلم.</li>
                 </ul>
-                <div className="ms-auth__demo">
-                    <div className="ms-auth__demo-title">حسابات التجربة</div>
-                    <button type="button" className="ms-demo-btn" onClick={() => fill('student')}>
-                        <Icon name="user" size={15} /> طالب: {demoCredentials.student.email}
-                    </button>
-                    <button type="button" className="ms-demo-btn" onClick={() => fill('teacher')}>
-                        <Icon name="shield" size={15} /> معلم: {demoCredentials.teacher.email}
-                    </button>
-                    <div className="ms-auth__demo-note">كلمة المرور للجميع: {demoCredentials.student.password}</div>
-                </div>
             </div>
 
         </div>

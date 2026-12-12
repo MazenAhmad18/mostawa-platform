@@ -91,7 +91,7 @@ const teacher: User = {
     id: 'u-teacher',
     name: 'د. محمد مسعد',
     email: 'mosad@std.asu.edu.eg',
-    password: 'mostawa2026',
+    password: '',
     role: 'teacher',
     title: 'أستاذ مساعد',
     department: 'قسم نظم المعلومات',
@@ -123,7 +123,7 @@ export const users: User[] = [
         id: student.id,
         name: student.name,
         email: student.email,
-        password: 'mostawa2026',
+        password: '',
         role: 'student' as const,
         studentNo: student.studentNo,
         group: index % 2 === 0 ? 'المجموعة أ' : 'المجموعة ب',
@@ -196,7 +196,4 @@ export const attempts: Attempt[] = [
     makeAttempt('u-ahmed', 'q2', 1, [0, 3], 11, 10),
 ];
 
-export const demoCredentials = {
-    student: { email: 'mazen.ahmad@std.asu.edu.eg', password: 'mostawa2026' },
-    teacher: { email: 'mosad@std.asu.edu.eg', password: 'mostawa2026' },
-};
+

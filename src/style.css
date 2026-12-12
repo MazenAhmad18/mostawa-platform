@@ -73,11 +73,11 @@ body { background: #0B1728; }
 .ms-brand:hover { opacity: 0.88; }
 .ms-brand:hover .ms-brand__text strong { color: var(--mint-2); }
 .ms-brand:focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; }
-.ms-brand__mark { display: inline-flex; }
+.ms-brand__mark { display: inline-flex; align-items: center; line-height: 0; }
 .ms-logo { display: inline-flex; filter: drop-shadow(0 6px 14px rgba(67, 192, 175, 0.28)); }
-.ms-brand__text { display: flex; flex-direction: column; line-height: 1.15; }
-.ms-brand__text strong { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
-.ms-brand__text small { font-size: 10.5px; color: var(--ink-3); }
+.ms-brand__text { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; }
+.ms-brand__text strong { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
+.ms-brand__text small { font-size: 10.5px; color: var(--ink-3); line-height: 1.2; }
 .ms-nav { display: flex; align-items: center; gap: 22px; font-size: 13.5px; }
 .ms-nav a { color: var(--ink-2); padding: 6px 0; border-bottom: 2px solid transparent; }
 .ms-nav a:hover { color: var(--ink); }
