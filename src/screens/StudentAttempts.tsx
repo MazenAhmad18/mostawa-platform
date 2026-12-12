@@ -53,6 +53,7 @@ export function StudentAttempts() {
                                 <Pill tone={attempt.passed ? 'good' : 'red'} icon={attempt.passed ? 'check' : 'close'}>
                                     {attempt.passed ? 'مجتاز' : 'لم يُجتز'}
                                 </Pill>
+                                {attempt.late ? <Pill tone="amber" icon="clock">وصلت متأخرة</Pill> : null}
                             </div>
                             <div className="ms-admin-row__meta">
                                 <span><Icon name="target" size={13} /> {pct(attempt.score)}</span>

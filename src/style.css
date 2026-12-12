@@ -755,3 +755,4 @@ input:-webkit-autofill:active {
     .ms-logout { padding: 8px 8px; }
     .ms-actions { gap: 6px; }
 }
+.ms-attempt__late { margin-top: 6px; }

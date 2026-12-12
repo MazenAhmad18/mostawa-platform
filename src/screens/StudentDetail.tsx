@@ -120,7 +120,11 @@ export function StudentDetail() {
                             </div>
                             <div className="ms-muted ms-small">
                                 المحاولة {toAr(attempt.attemptNo)} · {attempt.submittedAt ? formatDate(attempt.submittedAt) : ''} · {toAr(Math.round(attempt.durationSec / 60))} دقيقة
+                                {attempt.mode === 'offline' ? ' · محلولة بدون اتصال' : ''}
                             </div>
+                            {attempt.late ? <div className="ms-attempt__late">
+                                <Pill tone="amber" icon="clock">وصلت بعد انتهاء الوقت</Pill>
+                            </div> : null}
                             {points.length ? <div className="ms-attempt__weak">
                                 {points.map((point) => <span key={point.topic} className="ms-chip ms-chip--bad">{point.topic}</span>)}
                             </div> : <div className="ms-muted ms-small">كل الإجابات صحيحة</div>}

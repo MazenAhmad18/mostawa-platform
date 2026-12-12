@@ -3,7 +3,7 @@ const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage']});
 const p=await b.newPage();
 await p.setViewport({width:360,height:800});
-await p.goto('http://localhost:3000/login',{waitUntil:'networkidle2'});
+await p.goto('https://mostawa.vercel.app/login',{waitUntil:'networkidle2'});
 await sleep(1200);
 const out = await p.evaluate(() => {
   const q=(s)=>document.querySelector(s);
