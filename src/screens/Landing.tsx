@@ -151,7 +151,18 @@ export function Landing() {
                     <div className="ms-team__name">د. محمد مسعد</div>
                     <div className="ms-team__meta">مشرف المشروع · قسم تكنولوجيا التعليم</div>
                 </article>
-                {['مازن أحمد', 'يوسف السيد', 'مرام حسين', 'اسراء محمد', 'يوسف فؤاد'].map((name) => <article className="ms-team__card" key={name}>
+                {[
+                    'مازن أحمد علي',
+                    'مرام حسين محي الدين',
+                    'إسراء محمد عبد الحكيم',
+                    'مريم حسن عبد الحليم',
+                    'مصطفى محمد فتحي',
+                    'مينا محسن حلمي',
+                    'يوسف إسماعيل فتوح',
+                    'يوسف السيد أبو الحمد',
+                    'يوسف محمد يوسف محمد',
+                    'يوسف محمد محمد فؤاد',
+                ].map((name) => <article className="ms-team__card" key={name}>
                     <div className="ms-team__role">فريق العمل</div>
                     <div className="ms-team__name">{name}</div>
                     <div className="ms-team__meta">كلية التربية النوعية · جامعة عين شمس</div>

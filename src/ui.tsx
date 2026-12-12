@@ -236,6 +236,7 @@ export function TopBar({ theme, onTheme, user, onLogout }: {
                 {user ? <>
                     <NavLink to={isTeacher ? '/teacher' : '/student'} end>{isTeacher ? 'الرئيسية' : 'لوحة تقدمي'}</NavLink>
                     <NavLink to={isTeacher ? '/teacher/students' : '/student/quizzes'} end={!isTeacher}>{isTeacher ? 'طلابي' : 'الاختبارات'}</NavLink>
+                    {isTeacher ? null : <NavLink to="/student/attempts" end>محاولاتي</NavLink>}
                     {isTeacher ? <NavLink to="/teacher/quizzes">الاختبارات</NavLink> : null}
                     <NavLink to={isTeacher ? '/teacher/report' : '/student/report'} end>{isTeacher ? 'التقارير' : 'تقرير التقدم'}</NavLink>
                     <NavLink to="/profile" end>بياناتي</NavLink>

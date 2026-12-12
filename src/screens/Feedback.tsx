@@ -6,9 +6,9 @@ import {
 } from '../logic';
 import { Bar, Donut, Icon, Pill } from '../ui';
 
-export function Feedback() {
+export function Feedback({ attemptId, reviewOnly = false }: { attemptId?: string; reviewOnly?: boolean } = {}) {
     const { state, startQuiz } = useStore();
-    const attempt = state.attempts.find((item) => item.id === state.lastAttemptId);
+    const attempt = state.attempts.find((item) => item.id === (attemptId || state.lastAttemptId));
 
     if (!attempt) {
         return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">
@@ -102,14 +102,21 @@ export function Feedback() {
                     </div>}
 
                 <div className="ms-result__actions">
-                    {attempt.passed
-                        ? next ? <Link to="/quiz" className="ms-btn ms-btn--primary" onClick={() => startQuiz(next.id)}>
-                            <Icon name="play" size={15} /> ابدأ الاختبار التالي
-                        </Link> : null
-                        : <Link to="/quiz" className="ms-btn ms-btn--primary" onClick={() => startQuiz(quiz.id)}>
-                            <Icon name="refresh" size={15} /> أعد المحاولة
-                        </Link>}
-                    <Link to="/student" className="ms-btn ms-btn--soft">مراجعة لوحة الطالب</Link>
+                    {reviewOnly
+                        ? <>
+                            <Link to="/student/attempts" className="ms-btn ms-btn--primary">رجوع لمحاولاتي</Link>
+                            <Link to="/student" className="ms-btn ms-btn--soft">لوحة الطالب</Link>
+                        </>
+                        : <>
+                            {attempt.passed
+                                ? next ? <Link to="/quiz" className="ms-btn ms-btn--primary" onClick={() => startQuiz(next.id)}>
+                                    <Icon name="play" size={15} /> ابدأ الاختبار التالي
+                                </Link> : null
+                                : <Link to="/quiz" className="ms-btn ms-btn--primary" onClick={() => startQuiz(quiz.id)}>
+                                    <Icon name="refresh" size={15} /> أعد المحاولة
+                                </Link>}
+                            <Link to="/student" className="ms-btn ms-btn--soft">مراجعة لوحة الطالب</Link>
+                        </>}
                 </div>
             </section>
 

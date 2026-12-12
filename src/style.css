@@ -641,9 +641,15 @@ body { background: #0B1728; }
 .ms-team__meta { font-size: 12px; color: var(--muted, #93a4b8); line-height: 1.6; }
 .ms-team__foot { margin-top: 16px; font-size: 12px; color: var(--muted, #93a4b8); text-align: center; }
 .ms-quiz-preview__empty { grid-column: 1 / -1; }
-@media (max-width: 1023px) {
-    .ms-team__grid { grid-template-columns: 1fr; }
+/* Ten members: five per row on a wide screen, two columns on anything narrower,
+   so no card is ever left alone on its own row. */
+@media (max-width: 899px) {
+    .ms-team__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ms-team__card--lead { justify-content: center; }
+}
+@media (max-width: 420px) {
+    .ms-team__card { padding: 12px 12px; }
+    .ms-team__name { font-size: 14.5px; }
 }
 
 .ms-report__toolbar {
