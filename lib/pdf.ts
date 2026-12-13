@@ -58,7 +58,7 @@ const LATIN_BOLD = ARABIC_BOLD;
 const MARGIN = 30;
 const HEADER_H = 26;
 const ROW_H = 22;
-const TITLE_BLOCK = 66;
+const TITLE_BLOCK = 78;
 const FOOTER_H = 26;
 
 const hasLatin = (text: string) => /[A-Za-z]/.test(text);
@@ -148,7 +148,7 @@ export async function buildClassReportPdf(data: ClassReportData): Promise<Buffer
                 drawCell(doc, clean(data.subtitle), MARGIN, MARGIN + 24, usableW, 'right');
                 drawCell(doc, clean(data.className), MARGIN, MARGIN + 38, usableW, 'right');
                 drawCell(doc, clean(data.dateLine), MARGIN, MARGIN + 51, usableW - doc.widthOfString(clean(data.className)) - 14, 'right');
-                doc.moveTo(MARGIN, MARGIN + 56).lineTo(pageW - MARGIN, MARGIN + 56).strokeColor('#C9D6DE').stroke();
+                doc.moveTo(MARGIN, MARGIN + 68).lineTo(pageW - MARGIN, MARGIN + 68).strokeColor('#C9D6DE').stroke();
             };
 
             const drawHeaderRow = (top: number) => {
