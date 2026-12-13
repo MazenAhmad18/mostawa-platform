@@ -54,21 +54,21 @@ export async function GET() {
 
         const buffer = await buildClassReportPdf({
             title: 'تقرير أداء الفصل - منصة مستوى',
-            subtitle: `مقرر ${course?.name || 'المقرر'} | ${arDigits(students.length)} طالباً | ${arDigits(quizzes.length)} اختبارات`,
+            subtitle: `مقرر ${course?.name || 'المقرر'} - ${arDigits(students.length)} طالباً - ${arDigits(quizzes.length)} اختبارات`,
             className: `الفصل الدراسي ${course?.term || ''}`.trim(),
             dateLine: today,
-            summary: `متوسط الفصل ${arDigits(averageOfClass)} بالمئة | ${arDigits(fullMarkers)} طالباً أتمّوا كل الاختبارات`,
+            summary: `متوسط الفصل ${arDigits(averageOfClass)} بالمئة - ${arDigits(fullMarkers)} طالباً أتمّوا كل الاختبارات`,
             columns: [
                 { key: 'n', label: '#', width: 26 },
                 { key: 'name', label: 'الطالب', width: 116 },
                 { key: 'email', label: 'البريد الجامعي', width: 172 },
                 { key: 'no', label: 'الرقم الجامعي', width: 80 },
                 { key: 'attempts', label: 'محاولات', width: 58 },
-                { key: 'avg', label: 'المتوسط ٪', width: 58 },
+                { key: 'avg', label: 'المتوسط', width: 58 },
                 { key: 'passed', label: 'مجتاز', width: 46 },
-                { key: 'progress', label: 'التقدم ٪', width: 56 },
+                { key: 'progress', label: 'التقدم', width: 56 },
                 { key: 'verdict', label: 'الحالة', width: 74 },
-                ...quizzes.map((quiz, index) => ({ key: quiz.id, label: `الوحدة ${toAr(quiz.orderNo)} ٪`, width: 56 })),
+                ...quizzes.map((quiz, index) => ({ key: quiz.id, label: `الوحدة ${toAr(quiz.orderNo)}`, width: 56 })),
             ],
             rows,
         });

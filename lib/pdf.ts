@@ -116,7 +116,7 @@ export async function buildClassReportPdf(data: ClassReportData): Promise<Buffer
                 drawCell(doc, clean(data.title), MARGIN, MARGIN, usableW, 'right');
                 doc.font('ar').fontSize(10).fillColor('#4A5C6A');
                 drawCell(doc, clean(data.subtitle), MARGIN, MARGIN + 24, usableW, 'right');
-                drawCell(doc, clean(`${data.className} | ${data.dateLine}`), MARGIN, MARGIN + 39, usableW, 'right');
+                drawCell(doc, clean(`${data.className} - ${data.dateLine}`), MARGIN, MARGIN + 39, usableW, 'right');
                 doc.moveTo(MARGIN, MARGIN + 56).lineTo(pageW - MARGIN, MARGIN + 56).strokeColor('#C9D6DE').stroke();
             };
 
