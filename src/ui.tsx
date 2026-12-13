@@ -213,13 +213,31 @@ export function jumpFromOtherPage(id: string) {
     window.location.assign('/');
 }
 
-export function TopBar({ theme, onTheme, user, onLogout }: {
+export function TopBar({ theme, onTheme, user, onLogout, pending }: {
     theme: 'dark' | 'light';
     onTheme: () => void;
     user?: User;
     onLogout: () => void;
+    /** The session has not been read yet: show the bar without any account links. */
+    pending?: boolean;
 }) {
     const isTeacher = user?.role === 'teacher';
+    if (pending) {
+        return <header className="ms-topbar">
+            <div className="ms-topbar__inner">
+                <Link to="/" className="ms-brand" aria-label="الصفحة الرئيسية">
+                    <span className="ms-brand__mark"><Logo size={38} /></span>
+                    <span className="ms-brand__text"><strong>مستوى</strong><small>منصة الاختبارات الذكية</small></span>
+                </Link>
+                <nav className="ms-nav" aria-label="التنقل الرئيسي" />
+                <div className="ms-actions">
+                    <button type="button" className="ms-theme" onClick={onTheme} aria-label={theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}>
+                        <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
+                    </button>
+                </div>
+            </div>
+        </header>;
+    }
     return <header className="ms-topbar">
         <div className="ms-topbar__inner">
             <Link
