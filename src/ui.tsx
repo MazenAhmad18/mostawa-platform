@@ -19,7 +19,7 @@ export function jumpTo(id: string) {
 import React from 'react';
 import { Link, NavLink } from '../components/nav';
 import { initials, toAr } from './logic';
-import { readPhoto, photoError } from './photo';
+import { AvatarCrop } from './crop';
 import type { User } from './types';
 
 type IconName =
@@ -169,20 +169,29 @@ export function Avatar({ name, photo, size = 40 }: { name: string; photo?: strin
 export function PhotoPicker({ name, photo, onChange }: { name: string; photo?: string; onChange: (photo: string | null) => void }) {
     const [error, setError] = React.useState<string | null>(null);
     const [busy, setBusy] = React.useState(false);
+    const [pending, setPending] = React.useState<File | null>(null);
     const inputRef = React.useRef<HTMLInputElement | null>(null);
 
-    const pick = async (file: File | undefined) => {
+    // The picked file opens the crop editor; nothing is saved until «استخدام الصورة».
+    const pick = (file: File | undefined) => {
         if (!file) return;
-        setBusy(true);
         setError(null);
+        setPending(file);
+        if (inputRef.current) inputRef.current.value = '';
+    };
+
+    const pickAnother = () => {
+        setPending(null);
+        inputRef.current?.click();
+    };
+
+    const confirmCrop = (dataUrl: string) => {
+        setPending(null);
+        setBusy(true);
         try {
-            const dataUrl = await readPhoto(file);
             onChange(dataUrl);
-        } catch (failure) {
-            setError(photoError(String((failure as Error).message || '')));
         } finally {
             setBusy(false);
-            if (inputRef.current) inputRef.current.value = '';
         }
     };
 
@@ -203,6 +212,12 @@ export function PhotoPicker({ name, photo, onChange }: { name: string; photo?: s
         </div>
         <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="ms-photo__input"
             onChange={(event) => pick(event.target.files?.[0])} />
+        {pending ? <AvatarCrop
+            file={pending}
+            onCancel={() => setPending(null)}
+            onPickAnother={pickAnother}
+            onConfirm={confirmCrop}
+        /> : null}
     </div>;
 }
 
