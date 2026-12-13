@@ -33,14 +33,14 @@ export async function GET() {
                 student.email,
                 student.studentNo || '-',
                 arDigits(attempts),
-                average === null ? '-' : `${arDigits(Math.round(average))}٪`,
+                average === null ? '-' : arDigits(Math.round(average)),
                 arDigits(passed),
-                `${arDigits(progress)}٪`,
+                arDigits(progress),
                 studentVerdict(average).label,
             ];
             quizzes.forEach((quiz) => {
                 const score = bestScore(model, student.id, quiz.id);
-                row.push(score === null ? '-' : `${arDigits(Math.round(score))}٪`);
+                row.push(score === null ? '-' : arDigits(Math.round(score)));
             });
             return row;
         });
@@ -54,21 +54,21 @@ export async function GET() {
 
         const buffer = await buildClassReportPdf({
             title: 'تقرير أداء الفصل - منصة مستوى',
-            subtitle: `مقرر ${course?.name || 'المقرر'} · ${arDigits(students.length)} طالباً · ${arDigits(quizzes.length)} اختبارات`,
+            subtitle: `مقرر ${course?.name || 'المقرر'} | ${arDigits(students.length)} طالباً | ${arDigits(quizzes.length)} اختبارات`,
             className: `الفصل الدراسي ${course?.term || ''}`.trim(),
             dateLine: today,
-            summary: `متوسط الفصل ${arDigits(averageOfClass)}٪ · ${arDigits(fullMarkers)} طالباً أتمّوا كل الاختبارات`,
+            summary: `متوسط الفصل ${arDigits(averageOfClass)} بالمئة | ${arDigits(fullMarkers)} طالباً أتمّوا كل الاختبارات`,
             columns: [
                 { key: 'n', label: '#', width: 26 },
                 { key: 'name', label: 'الطالب', width: 116 },
                 { key: 'email', label: 'البريد الجامعي', width: 172 },
                 { key: 'no', label: 'الرقم الجامعي', width: 80 },
-                { key: 'attempts', label: 'محاولات', width: 46 },
-                { key: 'avg', label: 'المتوسط', width: 50 },
-                { key: 'passed', label: 'مجتاز', width: 42 },
-                { key: 'progress', label: 'التقدم', width: 48 },
-                { key: 'verdict', label: 'الحالة', width: 66 },
-                ...quizzes.map((quiz, index) => ({ key: quiz.id, label: `الوحدة ${toAr(quiz.orderNo)}`, width: 46 })),
+                { key: 'attempts', label: 'محاولات', width: 58 },
+                { key: 'avg', label: 'المتوسط ٪', width: 58 },
+                { key: 'passed', label: 'مجتاز', width: 46 },
+                { key: 'progress', label: 'التقدم ٪', width: 56 },
+                { key: 'verdict', label: 'الحالة', width: 74 },
+                ...quizzes.map((quiz, index) => ({ key: quiz.id, label: `الوحدة ${toAr(quiz.orderNo)} ٪`, width: 56 })),
             ],
             rows,
         });
