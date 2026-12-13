@@ -148,6 +148,13 @@ export async function updateProfile(userId: string, patch: Record<string, unknow
 
 const OFFLINE_GRACE_SEC = 120;
 
+/** An offline attempt may not outlive the window the teacher set. */
+function offlineDeadline(quiz: { timeLimitMin: number; closesAt?: string }): Date {
+    const natural = Date.now() + (quiz.timeLimitMin * 60 + OFFLINE_GRACE_SEC) * 1000;
+    if (quiz.closesAt) return new Date(Math.min(natural, new Date(quiz.closesAt).getTime() + OFFLINE_GRACE_SEC * 1000));
+    return new Date(natural);
+}
+
 type OpenedAttempt = { id: string; token: string | null; deadlineAt: string | null };
 
 /**
@@ -182,7 +189,7 @@ async function openAttempt(user: SessionUser, quizId: string, restart: boolean, 
                 let deadline = row?.deadline_at ?? null;
                 if (!token || !deadline) {
                     token = crypto.randomBytes(24).toString('hex');
-                    deadline = new Date(Date.now() + (quiz.timeLimitMin * 60 + OFFLINE_GRACE_SEC) * 1000);
+                    deadline = offlineDeadline(quiz);
                     await query("update attempts set mode = 'offline', device_id = $2, offline_token = $3, deadline_at = $4 where id = $1",
                         [open.id, deviceId, token, deadline]);
                 }
@@ -196,8 +203,15 @@ async function openAttempt(user: SessionUser, quizId: string, restart: boolean, 
     }
 
     const state = quizState(model, user.id, quizId);
-    if (state === 'locked') throw new HttpError(409, 'الاختبار مقفول لحد ما تجتاز الاختبار اللي قبله');
+    if (state === 'locked') throw new HttpError(409, 'الاختبار مقفول لحد ما تجاوز الاختبار اللي قبله');
     if (state === 'passed') throw new HttpError(409, 'انت اجتزت الاختبار ده بالفعل');
+    // The teacher's window is enforced here, before any attempt row exists.
+    if (quiz.opensAt && Date.now() < new Date(quiz.opensAt).getTime()) {
+        throw new HttpError(409, 'الاختبار ده لسه مفتحش. الوقت المسموح لبدايته لسه مجاش.');
+    }
+    if (quiz.closesAt && Date.now() > new Date(quiz.closesAt).getTime()) {
+        throw new HttpError(409, 'وقت الاختبار ده خلص، مينفعش تبدأه دلوقتي.');
+    }
 
     const allowed = allowedAttempts(model, user.id, quizId);
     const used = submittedCount(model, user.id, quizId);
@@ -209,7 +223,7 @@ async function openAttempt(user: SessionUser, quizId: string, restart: boolean, 
     );
     const id = newId('a');
     const token = deviceId ? crypto.randomBytes(24).toString('hex') : null;
-    const deadline = deviceId ? new Date(Date.now() + (quiz.timeLimitMin * 60 + OFFLINE_GRACE_SEC) * 1000) : null;
+    const deadline = deviceId ? offlineDeadline(quiz) : null;
     try {
         await query(
             `insert into attempts (id, student_id, quiz_id, attempt_no, mode, device_id, offline_token, deadline_at)
@@ -636,6 +650,45 @@ export async function saveQuiz(user: SessionUser, quiz: QuizInput, questions: Qu
         }
     });
     await audit(user.id, 'quiz_save', { quizId: quiz.id, questions: cleanQuestions.length });
+}
+
+/**
+ * The teacher sets an exam's timing: how many minutes it lasts and, optionally, the window in
+ * which students may start it. An empty window means "open whenever the unit order allows",
+ * which is how every exam behaved before this existed.
+ */
+export async function setQuizTiming(
+    user: SessionUser,
+    quizId: string,
+    timing: { timeLimitMin: number; opensAt: string | null; closesAt: string | null }
+) {
+    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    const { rows } = await query<{ course_id: string }>('select course_id from quizzes where id = $1', [quizId]);
+    if (!rows[0]) throw new HttpError(404, 'الاختبار مش موجود');
+    await requireTeacherCourse(user.id, rows[0].course_id);
+
+    const minutes = Number(timing.timeLimitMin);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) {
+        throw new HttpError(422, 'مدة الاختبار لازم تكون من ١ إلى ١٨٠ دقيقة', 'validation', { errors: { timeLimitMin: 'من ١ إلى ١٨٠ دقيقة' } });
+    }
+
+    const parse = (value: string | null): Date | null => {
+        if (!value) return null;
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? null : date;
+    };
+    const opens = parse(timing.opensAt);
+    const closes = parse(timing.closesAt);
+    if (timing.opensAt && !opens) throw new HttpError(422, 'وقت الفتح مش صحيح');
+    if (timing.closesAt && !closes) throw new HttpError(422, 'وقت الإغلاق مش صحيح');
+    if (opens && closes && closes.getTime() <= opens.getTime()) {
+        throw new HttpError(422, 'وقت الإغلاق لازم يكون بعد وقت الفتح', 'validation', { errors: { closesAt: 'لازم يكون بعد وقت الفتح' } });
+    }
+
+    await query('update quizzes set time_limit_min = $2, opens_at = $3, closes_at = $4 where id = $1',
+        [quizId, minutes, opens, closes]);
+    await audit(user.id, 'quiz_timing', { quizId, timeLimitMin: minutes, opensAt: opens?.toISOString() ?? null, closesAt: closes?.toISOString() ?? null });
+    return { timeLimitMin: minutes, opensAt: opens?.toISOString() ?? null, closesAt: closes?.toISOString() ?? null };
 }
 
 export async function setQuizFlags(user: SessionUser, quizId: string, flags: { published?: boolean; openToAll?: boolean }) {

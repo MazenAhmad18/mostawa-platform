@@ -40,6 +40,7 @@ export type Store = {
     resetStudentPassword: (studentId: string) => Promise<{ ok: boolean; password?: string; name?: string; error?: string }>;
     setQuizPublished: (quizId: string, published: boolean) => Promise<void>;
     setQuizOpenToAll: (quizId: string, openToAll: boolean) => Promise<void>;
+    setQuizTiming: (quizId: string, timing: { timeLimitMin: number; opensAt: string | null; closesAt: string | null }) => Promise<{ ok: boolean; error?: string }>;
     selectQuizForEdit: (quizId: string | null) => void;
 };
 
@@ -304,6 +305,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             }
         },
         setQuizPublished: async (quizId, published) => { await run(() => call('/api/quizzes/flags', { quizId, published })); },
+        setQuizTiming: async (quizId, timing) => {
+            try {
+                await call('/api/quizzes/time', { quizId, ...timing });
+                await refresh();
+                return { ok: true };
+            } catch (failure) {
+                return { ok: false, error: (failure as Error).message };
+            }
+        },
         setQuizOpenToAll: async (quizId, openToAll) => { await run(() => call('/api/quizzes/flags', { quizId, openToAll })); },
         selectQuizForEdit: (quizId) => { setEditingQuizId(quizId); writeSession('mostawa.editing', quizId); },
     }), [state, busy, server, error, dataAsOf, register, login, logout, setTheme, startQuiz, answer, submitQuiz, decide, saveQuiz, run]);

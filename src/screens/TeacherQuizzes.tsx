@@ -5,8 +5,35 @@ import { allQuizzes, questionCount, quizQuestions, toAr } from '../logic';
 import { Icon, Metric, Pill, SectionHead } from '../ui';
 
 export function TeacherQuizzes() {
-    const { state, setQuizPublished, setQuizOpenToAll, deleteQuiz, selectQuizForEdit } = useStore();
+    const { state, setQuizPublished, setQuizOpenToAll, setQuizTiming, deleteQuiz, selectQuizForEdit } = useStore();
     const [confirming, setConfirming] = useState<string | null>(null);
+    const [timingFor, setTimingFor] = useState<string | null>(null);
+    const [minutes, setMinutes] = useState('10');
+    const [opensAt, setOpensAt] = useState('');
+    const [closesAt, setClosesAt] = useState('');
+    const [timingError, setTimingError] = useState<string | null>(null);
+    const [savingTiming, setSavingTiming] = useState(false);
+
+    const openTiming = (quiz: { id: string; timeLimitMin: number; opensAt?: string; closesAt?: string }) => {
+        setTimingFor(quiz.id);
+        setMinutes(String(quiz.timeLimitMin));
+        setOpensAt(quiz.opensAt ? quiz.opensAt.slice(0, 16) : '');
+        setClosesAt(quiz.closesAt ? quiz.closesAt.slice(0, 16) : '');
+        setTimingError(null);
+    };
+
+    const saveTiming = async (quizId: string) => {
+        setSavingTiming(true);
+        setTimingError(null);
+        const result = await setQuizTiming(quizId, {
+            timeLimitMin: Number(minutes),
+            opensAt: opensAt ? new Date(opensAt).toISOString() : null,
+            closesAt: closesAt ? new Date(closesAt).toISOString() : null,
+        });
+        setSavingTiming(false);
+        if (result.ok) setTimingFor(null);
+        else setTimingError(result.error || 'مش قادرين نحفظ الوقت');
+    };
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
 
     if (!teacher || teacher.role !== 'teacher') {
@@ -68,9 +95,40 @@ export function TeacherQuizzes() {
                                 <span><Icon name="target" size={13} /> الاجتياز {toAr(quiz.passScore)}٪</span>
                                 <span><Icon name="refresh" size={13} /> {toAr(quiz.maxAttempts)} محاولات</span>
                                 <span><Icon name="clock" size={13} /> {toAr(quiz.timeLimitMin)} دقيقة</span>
+                                {quiz.opensAt || quiz.closesAt ? <span><Icon name="calendar" size={13} /> {
+                                    quiz.opensAt && quiz.closesAt
+                                        ? `متاح من ${new Date(quiz.opensAt).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })} إلى ${new Date(quiz.closesAt).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })}`
+                                        : quiz.opensAt
+                                            ? `يفتح ${new Date(quiz.opensAt).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })}`
+                                            : `يقفل ${new Date(quiz.closesAt!).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })}`
+                                }</span> : null}
                             </div>
+                            {timingFor === quiz.id ? <div className="ms-timeform">
+                                <label className="ms-field">
+                                    <span>مدة الاختبار (دقيقة)</span>
+                                    <input type="number" min={1} max={180} value={minutes} onChange={(event) => setMinutes(event.target.value)} />
+                                </label>
+                                <label className="ms-field">
+                                    <span>يفتح من (اختياري)</span>
+                                    <input type="datetime-local" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} />
+                                </label>
+                                <label className="ms-field">
+                                    <span>يقفل في (اختياري)</span>
+                                    <input type="datetime-local" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} />
+                                </label>
+                                <div className="ms-timeform__actions">
+                                    <button type="button" className="ms-btn ms-btn--primary ms-btn--xs" disabled={savingTiming} onClick={() => { void saveTiming(quiz.id); }}>
+                                        {savingTiming ? 'بنحفظ…' : 'حفظ الوقت'}
+                                    </button>
+                                    <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs" onClick={() => setTimingFor(null)}>إلغاء</button>
+                                </div>
+                                {timingError ? <div className="ms-timeform__error">{timingError}</div> : null}
+                            </div> : null}
                         </div>
                         <div className="ms-admin-row__actions">
+                            <button type="button" className="ms-btn ms-btn--soft ms-btn--xs" onClick={() => (timingFor === quiz.id ? setTimingFor(null) : openTiming(quiz))}>
+                                <Icon name="clock" size={14} /> الوقت
+                            </button>
                             <Link to="/teacher/quizzes/edit" className="ms-btn ms-btn--soft ms-btn--xs" onClick={() => selectQuizForEdit(quiz.id)}>
                                 <Icon name="edit" size={14} /> تعديل
                             </Link>

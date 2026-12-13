@@ -56,6 +56,9 @@ export interface Quiz {
     lessonIds: string[];
     published: boolean;
     openToAll: boolean;
+    /** When students may start it. Both empty means no window. */
+    opensAt?: string;
+    closesAt?: string;
 }
 
 export interface Lesson { id: string; courseId: string; orderNo: number; title: string; durationMin: number }

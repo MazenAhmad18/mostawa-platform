@@ -757,3 +757,9 @@ input:-webkit-autofill:active {
 }
 .ms-attempt__late { margin-top: 6px; }
 .ms-stale { font-size: 11.5px; color: #F0B450; }
+
+/* Per-exam timing editor on the teacher's quizzes page. */
+.ms-timeform { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 12px; margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.ms-timeform .ms-field { min-width: 150px; }
+.ms-timeform__actions { display: flex; gap: 8px; }
+.ms-timeform__error { flex-basis: 100%; color: #F08A8A; font-size: 12.5px; }

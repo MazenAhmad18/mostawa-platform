@@ -70,6 +70,8 @@ create table if not exists quizzes (
   max_attempts   integer not null check (max_attempts between 1 and 20),
   published      boolean not null default false,
   open_to_all    boolean not null default false,
+  opens_at       timestamptz,
+  closes_at      timestamptz,
   created_at     timestamptz not null default now(),
   unique (course_id, order_no)
 );

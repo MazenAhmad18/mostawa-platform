@@ -49,6 +49,8 @@ export async function loadModel(): Promise<Model> {
         lessonIds: row.lesson_ids || [],
         published: row.published,
         openToAll: row.open_to_all,
+        opensAt: row.opens_at ? iso(row.opens_at) : undefined,
+        closesAt: row.closes_at ? iso(row.closes_at) : undefined,
     }));
     const questionRows = (await query('select * from questions order by quiz_id, position')).rows;
     const optionRows = (await query('select * from options order by question_id, position')).rows;
