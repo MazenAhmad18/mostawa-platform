@@ -19,7 +19,7 @@ export async function GET() {
         const quizzes = orderedQuizzes();
 
         const header = ['#', 'الطالب', 'البريد الجامعي', 'الرقم الجامعي', 'عدد المحاولات', 'متوسط الدرجات', 'اختبارات مجتازة', 'نسبة التقدم', 'الحالة'];
-        quizzes.forEach((quiz, index) => header.push(`الوحدة ${toAr(index + 1)}`));
+        quizzes.forEach((quiz, index) => header.push(`اختبار ${toAr(index + 1)}`));
 
         const rows: (string | number | null)[][] = [
             ['تقرير أداء الفصل — منصة مستوى'],

@@ -60,15 +60,18 @@ export async function GET() {
             summary: `الأعمدة الأخيرة: درجة كل وحدة | متوسط الفصل ${arDigits(averageOfClass)} بالمئة - ${arDigits(fullMarkers)} طالباً أتمّوا كل الاختبارات`,
             columns: [
                 { key: 'n', label: '#', width: 22 },
-                { key: 'name', label: 'الطالب', width: 148 },
-                { key: 'email', label: 'البريد الجامعي', width: 228 },
+                { key: 'name', label: 'الطالب', width: 140 },
+                { key: 'email', label: 'البريد الجامعي', width: 202 },
                 { key: 'no', label: 'الرقم', width: 84 },
                 { key: 'attempts', label: 'محاولات', width: 58 },
                 { key: 'avg', label: 'المتوسط', width: 60 },
                 { key: 'passed', label: 'مجتاز', width: 46 },
                 { key: 'progress', label: 'التقدم', width: 50 },
                 { key: 'verdict', label: 'الحالة', width: 88 },
-                ...quizzes.map((quiz, index) => ({ key: quiz.id, label: `و${toAr(index + 1)}`, width: 30 })),
+                // The quiz columns are labelled in full. A bare «و١» printed as a lone letter and a
+                // digit, which reads as stray characters in the exported report, so the columns are
+                // wide enough for the whole label.
+                ...quizzes.map((quiz, index) => ({ key: quiz.id, label: `اختبار ${toAr(index + 1)}`, width: 54 })),
             ],
             rows,
         });
