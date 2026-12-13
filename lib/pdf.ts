@@ -26,15 +26,14 @@ async function loadPdfkit(): Promise<any> {
 let stdFontsReady = false;
 function ensureStdFonts(mod: any) {
     if (stdFontsReady) return;
-    const pick = (value: any) => (value && typeof value === 'object' && 'default' in value ? value.default : value);
-    mod.registerStdFonts({
-        Helvetica: pick(Helvetica), HelveticaBold: pick(HelveticaBold),
-        HelveticaOblique: pick(HelveticaOblique), HelveticaBoldOblique: pick(HelveticaBoldOblique),
-        Courier: pick(Courier), CourierBold: pick(CourierBold),
-        CourierOblique: pick(CourierOblique), CourierBoldOblique: pick(CourierBoldOblique),
-        'Times-Roman': pick(TimesRoman), 'Times-Bold': pick(TimesBold),
-        'Times-Italic': pick(TimesItalic), 'Times-BoldItalic': pick(TimesBoldItalic),
-    });
+    try {
+        mod.registerStdFonts({
+            Helvetica, HelveticaBold, HelveticaOblique, HelveticaBoldOblique,
+            Courier, CourierBold, CourierOblique, CourierBoldOblique,
+            'Times-Roman': TimesRoman, 'Times-Bold': TimesBold,
+            'Times-Italic': TimesItalic, 'Times-BoldItalic': TimesBoldItalic,
+        });
+    } catch { /* the document uses embedded fonts only, so this is a safety net */ }
     stdFontsReady = true;
 }
 
