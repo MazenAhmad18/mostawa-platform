@@ -52,7 +52,7 @@ export function ClassReport() {
 
             <div className="ms-report__title">
                 <h1>تقرير أداء الفصل</h1>
-                <span className="ms-pill ms-pill--mint">مقرر قواعد البيانات · {teacher.name}</span>
+                <span className="ms-pill ms-pill--mint">مقرر تحليل وتصميم نظم المعلومات · {teacher.name}</span>
             </div>
 
             <section className="ms-report__kpis ms-report__kpis--four">

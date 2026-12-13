@@ -1,0 +1,44 @@
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+const BASE='https://mostawa.vercel.app'; const OUT='/downloads/promo';
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const ck=(r)=>{try{const a=r.headers.getSetCookie?r.headers.getSetCookie():[];if(a.length)return a.map(c=>c.split(';')[0]).join('; ');}catch{}return (r.headers.get('set-cookie')||'').split(';')[0];};
+const post=async(p,b)=>{const r=await fetch(BASE+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});let j={};try{j=await r.json()}catch{};return {s:r.status,j,cookie:ck(r)};};
+const S=await post('/api/auth/login',{email:process.env.STUDENT,password:'mostawa2026',role:'student'});
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage','--hide-scrollbars']});
+const ctx=await b.createBrowserContext(); const p=await ctx.newPage();
+await p.setViewport({width:1440,height:900,deviceScaleFactor:2});
+const i=S.cookie.indexOf('=');
+await p.setCookie({name:S.cookie.slice(0,i),value:S.cookie.slice(i+1),domain:'mostawa.vercel.app',path:'/'});
+const clickText=async(re)=>p.evaluate((src)=>{const r=new RegExp(src);const el=[...document.querySelectorAll('button,a')].find(x=>r.test(x.innerText));if(!el)return false;el.click();return true;},re.source);
+await p.goto(BASE+'/student/quizzes',{waitUntil:'domcontentloaded'}); await sleep(2400);
+console.log('start', await clickText(/ابدأ/));
+await sleep(2600);
+const url1=p.url(); console.log('url', url1.replace(BASE,''));
+const opts=await p.evaluate(()=>document.querySelectorAll('.ms-option').length);
+console.log('options', opts);
+await p.evaluate(()=>{const o=document.querySelectorAll('.ms-option')[1];o&&o.click();});
+await sleep(500);
+console.log('confirm', await clickText(/تأكيد الإجابة|احفظ|تحقق/));
+await sleep(1800);
+await p.screenshot({path:`${OUT}/06-quiz-question-1440.png`});
+console.log('06 saved', Math.round(fs.statSync(`${OUT}/06-quiz-question-1440.png`).size/1024)+'KB');
+// answer the rest and submit
+for(let n=0;n<8;n+=1){
+  const moved=await clickText(/السؤال التالي|التالي/);
+  if(!moved) break;
+  await sleep(900);
+  await p.evaluate(()=>{const o=document.querySelectorAll('.ms-option')[0];o&&o.click();});
+  await sleep(400);
+  await clickText(/تأكيد الإجابة|احفظ|تحقق/);
+  await sleep(1200);
+}
+console.log('submit', await clickText(/تسليم الاختبار/));
+await sleep(900);
+console.log('confirm submit', await clickText(/تأكيد التسليم/));
+await sleep(3000);
+const info=await p.evaluate(()=>({url:location.pathname,ring:Boolean(document.querySelector('.ms-result__score')),text:document.body.innerText.slice(0,120).replace(/\n/g,' | ')}));
+console.log('after submit', JSON.stringify(info));
+await p.screenshot({path:`${OUT}/07-quiz-feedback-1440.png`});
+console.log('07 saved', Math.round(fs.statSync(`${OUT}/07-quiz-feedback-1440.png`).size/1024)+'KB');
+await b.close();

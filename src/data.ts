@@ -2,7 +2,7 @@ import type { Attempt, Course, Enrollment, Lesson, Question, Quiz, User } from '
 
 export const course: Course = {
     id: 'c1',
-    name: 'قواعد البيانات',
+    name: 'تحليل وتصميم نظم المعلومات',
     code: 'DB-201',
     teacherId: 'u-teacher',
     term: 'الفصل الأول ٢٠٢٦ / ٢٠٢٧',

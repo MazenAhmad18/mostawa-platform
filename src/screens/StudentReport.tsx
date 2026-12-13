@@ -39,7 +39,7 @@ export function StudentReport() {
 
             <div className="ms-report__title">
                 <h1>تقرير تقدم الطالب</h1>
-                <Pill tone="mint" icon="file">مقرر قواعد البيانات — {state.users.find((u) => u.role === 'teacher')?.name}</Pill>
+                <Pill tone="mint" icon="file">مقرر تحليل وتصميم نظم المعلومات — {state.users.find((u) => u.role === 'teacher')?.name}</Pill>
             </div>
 
             <section className="ms-report__grid">
@@ -47,7 +47,7 @@ export function StudentReport() {
                     <div><span>اسم الطالب</span><b>{student.name}</b></div>
                     <div><span>الرقم الجامعي</span><b dir="ltr">{student.studentNo}</b></div>
                     <div><span>البريد الإلكتروني</span><b dir="ltr">{student.email}</b></div>
-                    <div><span>المقرر والمجموعة</span><b>قواعد البيانات (DB-201)</b></div>
+                    <div><span>المقرر والمجموعة</span><b>تحليل وتصميم نظم المعلومات</b></div>
                 </div>
                 <div className="ms-report__kpis">
                     <div><span>نسبة التقدم</span><b>{pct(progressPercent(state, student.id))}</b><Bar value={progressPercent(state, student.id)} /></div>

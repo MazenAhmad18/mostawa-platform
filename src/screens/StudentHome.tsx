@@ -32,7 +32,7 @@ export function StudentHome() {
 
     return <div className="ms-page">
         <SectionHead
-            eyebrow="مقرر قواعد البيانات · الوحدة الحالية"
+            eyebrow="مقرر تحليل وتصميم نظم المعلومات · الوحدة الحالية"
             title={`أهلاً ${student.name.split(' ')[0]}، كمل من حيث ما وقفت`}
             aside={<Pill tone="good" icon="check">حسابك مُفعّل</Pill>}
         />

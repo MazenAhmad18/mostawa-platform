@@ -56,7 +56,7 @@ export function Quizzes() {
 
     return <div className="ms-page">
         <SectionHead
-            eyebrow="مقرر قواعد البيانات · الاختبارات"
+            eyebrow="مقرر تحليل وتصميم نظم المعلومات · الاختبارات"
             title="اختبارات المقرر"
             aside={<Pill tone="mint" icon="check">{toAr(passed)} من {toAr(quizzes.length)} مجتازة</Pill>}
         />

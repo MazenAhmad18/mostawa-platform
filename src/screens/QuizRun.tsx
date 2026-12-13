@@ -72,7 +72,7 @@ export function QuizRun() {
     return <div className="ms-page">
         <div className="ms-quizhead">
             <div>
-                <div className="ms-eyebrow">مقرر قواعد البيانات · الوحدة {toAr(quiz.orderNo)}</div>
+                <div className="ms-eyebrow">مقرر تحليل وتصميم نظم المعلومات · الوحدة {toAr(quiz.orderNo)}</div>
                 <h1 className="ms-h1">{quiz.title}</h1>
             </div>
             <div className="ms-quizhead__pills">

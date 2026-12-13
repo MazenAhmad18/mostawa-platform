@@ -52,7 +52,7 @@ export function TeacherStudents() {
 
     return <div className="ms-page">
         <SectionHead
-            eyebrow="لوحة تحكم المعلم · مقرر قواعد البيانات"
+            eyebrow="لوحة تحكم المعلم · مقرر تحليل وتصميم نظم المعلومات"
             title="طلابي"
             aside={<div className="ms-head-actions">
                 <Link to="/teacher/students/requests" className="ms-btn ms-btn--primary ms-btn--sm">
