@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import { allQuizzes, questionCount, quizQuestions, toAr } from '../logic';
 import { Icon, Metric, Pill, SectionHead } from '../ui';
 
 export function TeacherQuizzes() {
-    const { state, setQuizPublished, setQuizOpenToAll, setQuizTiming, deleteQuiz, selectQuizForEdit } = useStore();
+    const { state, setQuizPublished, setQuizOpenToAll, setQuizTiming, deleteQuiz, selectQuizForEdit, ready } = useStore();
     const [confirming, setConfirming] = useState<string | null>(null);
     const [timingFor, setTimingFor] = useState<string | null>(null);
     const [minutes, setMinutes] = useState('10');
@@ -35,6 +36,7 @@ export function TeacherQuizzes() {
         else setTimingError(result.error || 'مش قادرين نحفظ الوقت');
     };
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل الاختبارات…" />;
 
     if (!teacher || teacher.role !== 'teacher') {
         return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import {
     orderedQuizzes,
     approvedStudents, averageScore, bestScore, classAverageOfAverages, classAverages, classPassRate,
@@ -18,9 +19,10 @@ const filters = [
 ] as const;
 
 export function TeacherHome() {
-    const { state, selectStudent } = useStore();
+    const { state, selectStudent, ready } = useStore();
     const [filter, setFilter] = useState<(typeof filters)[number]['key']>('all');
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل لوحة المعلم…" />;
 
     if (!teacher || teacher.role !== 'teacher') {
         return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">

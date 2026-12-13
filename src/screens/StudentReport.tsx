@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import {
     attemptWeakPoints, averageScore, bestScore, formatDate, lessonById, orderedQuizzes, passedCount, pct,
     progressPercent, quizQuestions, studentAttempts, studentWeakPoints, toAr,
@@ -8,8 +9,9 @@ import {
 import { Bar, Icon, Logo, Pill } from '../ui';
 
 export function StudentReport() {
-    const { state } = useStore();
+    const { state, ready } = useStore();
     const student = state.users.find((user) => user.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل تقرير التقدم…" />;
 
     if (!student || student.role !== 'student') {
         return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">

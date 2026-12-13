@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import { approvedStudents, formatDate, formatTime, pendingEnrollments, recentDecisions, toAr } from '../logic';
 import { Avatar, Icon, SectionHead } from '../ui';
 
 export function Requests() {
-    const { state, approve, reject } = useStore();
+    const { state, approve, reject, ready } = useStore();
     const [rejecting, setRejecting] = useState<string | null>(null);
     const [reason, setReason] = useState('');
     const [reasonError, setReasonError] = useState('');
 
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل طلبات الالتحاق…" />;
     if (!teacher || teacher.role !== 'teacher') {
         return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">
             <h2 className="ms-h2">شاشة الموافقة للمعلم</h2>

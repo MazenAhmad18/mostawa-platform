@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from '../../components/nav';
 import { downloadPackage, listPackages } from '../offline';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import {
     allowedAttempts, bestScore, latestAttempt, orderedQuizzes, passedCount, pct, questionCount, quizQuestions, quizState, studentAttempts, toAr,
 } from '../logic';
@@ -15,8 +16,9 @@ const STATE_LABEL: Record<string, string> = {
 };
 
 export function Quizzes() {
-    const { state, startQuiz } = useStore();
+    const { state, startQuiz, ready } = useStore();
     const student = state.users.find((user) => user.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل الاختبارات…" />;
     const [saved, setSaved] = React.useState<string[]>([]);
     const [saving, setSaving] = React.useState<string | null>(null);
     const [saveError, setSaveError] = React.useState<string | null>(null);

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import {
     allowedAttempts, averageScore, bestScore, currentUnit, latestAttempt, lessonById, orderedQuizzes, passedCount, pct, questionCount,
     progressPercent, quizQuestions, quizState, studentAttempts, studentWeakPoints, toAr,
@@ -9,8 +10,9 @@ import { Bar, Icon, Metric, Pill, SectionHead } from '../ui';
 import { StudentAnnouncements } from './Announcements';
 
 export function StudentHome() {
-    const { state, startQuiz } = useStore();
+    const { state, startQuiz, ready } = useStore();
     const student = state.users.find((user) => user.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل لوحة الطالب…" />;
 
     if (!student || student.role !== 'student') {
         return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">

@@ -1,13 +1,15 @@
 import React from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import { formatDate, formatTime, pct, quizById, studentAttempts, toAr } from '../logic';
 import { Icon, Metric, Pill, SectionHead } from '../ui';
 
 // Every submitted attempt, newest first, each one opening its own full review.
 export function StudentAttempts() {
-    const { state } = useStore();
+    const { state, ready } = useStore();
     const student = state.users.find((user) => user.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل محاولاتك…" />;
 
     if (!student || student.role !== 'student') {
         return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">

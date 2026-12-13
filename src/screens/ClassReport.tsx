@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import {
     approvedStudents, averageScore, bestScore, classAverageOfAverages, classAverages, classPassRate,
     formatDate, frequentWeakPoints, orderedQuizzes, passedCount, pct, pendingEnrollments, toAr,
@@ -8,8 +9,9 @@ import {
 import { Bar, Icon, Logo } from '../ui';
 
 export function ClassReport() {
-    const { state } = useStore();
+    const { state, ready } = useStore();
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل تقرير الفصل…" />;
 
     if (!teacher || teacher.role !== 'teacher') {
         return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">

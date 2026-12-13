@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import { Icon, Logo, PasswordInput } from '../ui';
 
 export function Login() {
-    const { state, login } = useStore();
+    const { state, login, ready } = useStore();
     const router = useRouter();
     const [role, setRole] = useState<'student' | 'teacher'>('student');
     const [email, setEmail] = useState('');
@@ -13,6 +14,7 @@ export function Login() {
     const [error, setError] = useState<string | null>(null);
     const [pending, setPending] = useState(false);
 
+    if (!ready) return <Loading />;
     if (state.sessionUserId) {
         const user = state.users.find((item) => item.id === state.sessionUserId);
         return <div className="ms-page ms-page--narrow">

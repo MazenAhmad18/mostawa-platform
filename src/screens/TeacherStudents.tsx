@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import {
     approvedStudents, averageScore, currentUnit, pendingEnrollments, pct, studentWeakPoints, toAr,
 } from '../logic';
@@ -15,7 +16,7 @@ const filters = [
 ];
 
 export function TeacherStudents() {
-    const { state, selectStudent, deleteStudent, resetStudentPassword } = useStore();
+    const { state, selectStudent, deleteStudent, resetStudentPassword, ready } = useStore();
     const [filter, setFilter] = useState('all');
     const [query, setQuery] = useState('');
     const [confirming, setConfirming] = useState<string | null>(null);
@@ -24,6 +25,7 @@ export function TeacherStudents() {
     const [resetting, setResetting] = useState<string | null>(null);
     const [tempPassword, setTempPassword] = useState<{ studentId: string; name: string; password: string } | null>(null);
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل قائمة الطلاب…" />;
 
     if (!teacher || teacher.role !== 'teacher') {
         return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">

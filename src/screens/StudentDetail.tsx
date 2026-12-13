@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import {
     allowedAttempts, attemptWeakPoints, averageScore, bestScore, formatDate, lessonById, orderedQuizzes, pct,
     quizQuestions, studentAttempts, studentWeakPoints, toAr,
@@ -8,13 +9,14 @@ import {
 import { Avatar, Bar, Icon, Metric, Pill, SectionHead } from '../ui';
 
 export function StudentDetail() {
-    const { state, setAttemptOverride, updateStudentNumber } = useStore();
+    const { state, setAttemptOverride, updateStudentNumber, ready } = useStore();
     const [no, setNo] = useState('');
     const [noMsg, setNoMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
     const [savingNo, setSavingNo] = useState(false);
     useEffect(() => { setNo(state.users.find((u) => u.id === state.selectedStudentId)?.studentNo || ''); setNoMsg(null); }, [state.selectedStudentId]); // eslint-disable-line react-hooks/exhaustive-deps
     const student = state.users.find((user) => user.id === state.selectedStudentId);
     const teacher = state.users.find((user) => user.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل بيانات الطالب…" />;
 
     if (!teacher || teacher.role !== 'teacher') {
         return <div className="ms-page ms-page--narrow"><div className="ms-card ms-card--center">

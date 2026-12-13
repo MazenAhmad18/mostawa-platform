@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
+import { Loading } from '../../components/loading';
 import { toAr } from '../logic';
 import { Avatar, Icon, PasswordInput, PhotoPicker, Pill, SectionHead } from '../ui';
 
 type Notice = { tone: 'ok' | 'bad'; text: string } | null;
 
 export function Profile() {
-    const { state, setPhoto, updateProfile, changePassword } = useStore();
+    const { state, setPhoto, updateProfile, changePassword, ready } = useStore();
     const user = state.users.find((item) => item.id === state.sessionUserId);
+    if (!ready) return <Loading label="جارٍ تحميل بياناتك…" />;
 
     const [form, setForm] = useState(() => ({
         name: user?.name || '',
