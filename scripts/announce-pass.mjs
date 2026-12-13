@@ -92,7 +92,7 @@ await tPage.evaluate(() => { const t = document.querySelector('.ms-card--announc
 await tPage.type('.ms-card--announce textarea', edited);
 await sleep(200);
 log('save clicked', await clickText(tPage, 'حفظ التعديل'));
-await sleep(1800);
+await sleep(2600);
 const tBody = await text(tPage);
 log('teacher sees the edit', tBody.includes(edited) && !tBody.includes(stamp));
 log('edit marked as edited', tBody.includes('عُدّل'));
