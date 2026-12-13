@@ -33,7 +33,7 @@ function ensureStdFonts(mod: any) {
             'Times-Roman': TimesRoman, 'Times-Bold': TimesBold,
             'Times-Italic': TimesItalic, 'Times-BoldItalic': TimesBoldItalic,
         });
-    } catch { /* the document uses embedded fonts only, so this is a safety net */ }
+    } catch { /* the report only uses embedded fonts, so this is a safety net */ }
     stdFontsReady = true;
 }
 
