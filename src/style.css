@@ -494,6 +494,7 @@ input:-webkit-autofill:active {
     /* grade matrix: tighter cells, and a fade at the edge so it reads as scrollable, not cut */
     .ms-table-wrap--matrix { -webkit-mask-image: linear-gradient(to left, #000 88%, transparent 100%); mask-image: linear-gradient(to left, #000 88%, transparent 100%); }
     .ms-table-wrap--matrix .ms-table th, .ms-table-wrap--matrix .ms-table td { padding: 6px 4px; font-size: 11px; }
+    .ms-table-wrap--matrix .ms-table th.ms-matrix-quiz, .ms-table-wrap--matrix .ms-table td.ms-matrix-quiz { white-space: nowrap; padding-left: 1px; padding-right: 1px; }
 }
 
 /* per-question immediate feedback */
@@ -869,3 +870,5 @@ input:-webkit-autofill:active {
 .ms-crop__actions .ms-btn { flex: 1 1 auto; }
 
 .ms-crop__error { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+
+/* The class report matrix names each quiz the way the exports do; keep the label on one line. */

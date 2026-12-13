@@ -70,7 +70,7 @@ export function ClassReport() {
                     <table className="ms-table">
                         <thead><tr>
                             <th>الطالب</th>
-                            {quizzes.map((quiz) => <th key={quiz.id}>و{toAr(quiz.orderNo)}</th>)}
+                            {quizzes.map((quiz) => <th key={quiz.id} className="ms-matrix-quiz">اختبار {toAr(quiz.orderNo)}</th>)}
                             <th>المتوسط</th><th>التقدير</th><th>مجتاز</th>
                         </tr></thead>
                         <tbody>
