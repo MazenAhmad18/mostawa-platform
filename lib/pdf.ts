@@ -1,13 +1,32 @@
-import PDFDocument from 'pdfkit';
+import PDFDocument, { registerStdFonts } from 'pdfkit';
 import path from 'node:path';
+import Helvetica from 'pdfkit/standard-fonts/Helvetica';
+import HelveticaBold from 'pdfkit/standard-fonts/HelveticaBold';
+import HelveticaOblique from 'pdfkit/standard-fonts/HelveticaOblique';
+import HelveticaBoldOblique from 'pdfkit/standard-fonts/HelveticaBoldOblique';
+import Courier from 'pdfkit/standard-fonts/Courier';
+import CourierBold from 'pdfkit/standard-fonts/CourierBold';
+import CourierOblique from 'pdfkit/standard-fonts/CourierOblique';
+import CourierBoldOblique from 'pdfkit/standard-fonts/CourierBoldOblique';
+import TimesRoman from 'pdfkit/standard-fonts/TimesRoman';
+import TimesBold from 'pdfkit/standard-fonts/TimesBold';
+import TimesItalic from 'pdfkit/standard-fonts/TimesItalic';
+import TimesBoldItalic from 'pdfkit/standard-fonts/TimesBoldItalic';
 
-/**
- * The class report as a printable, right-to-left A4 landscape document.
- *
- * Text is drawn as the logical string: the PDF text layer shapes and orders Arabic itself, and
- * re-ordering it here would render the words backwards. Latin-only cells (the university email)
- * use a font with Latin glyphs, because the Arabic face has none.
- */
+
+let stdFontsReady = false;
+function ensureStdFonts() {
+    if (stdFontsReady) return;
+    try {
+        registerStdFonts({
+            Helvetica, HelveticaBold, HelveticaOblique, HelveticaBoldOblique,
+            Courier, CourierBold, CourierOblique, CourierBoldOblique,
+            'Times-Roman': TimesRoman, 'Times-Bold': TimesBold,
+            'Times-Italic': TimesItalic, 'Times-BoldItalic': TimesBoldItalic,
+        });
+    } catch { /* the document uses embedded fonts only, so this is a safety net */ }
+    stdFontsReady = true;
+}
 
 export type ReportColumn = { key: string; label: string; width: number; align?: 'right' | 'center' };
 
@@ -64,6 +83,7 @@ function fit(doc: PDFKit.PDFDocument, text: string, width: number): string {
 export function buildClassReportPdf(data: ClassReportData): Promise<Buffer> {
     return new Promise((resolve, reject) => {
         try {
+            ensureStdFonts();
             const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0, bufferPages: true, autoFirstPage: true });
             doc.registerFont('ar', ARABIC);
             doc.registerFont('ar-bold', ARABIC_BOLD);
