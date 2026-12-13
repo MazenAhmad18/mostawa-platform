@@ -85,13 +85,22 @@ const SEGMENTS = /[\u0660-\u0669]+|\s+|[^\s\u0660-\u0669]+/g;
  * number keeps the order it was typed. Handing pdfkit a number next to Arabic text lets it
  * flip the digits, and a lone run is flipped too, so each run is reversed once here.
  */
-function drawCell(doc: PdfDoc, text: string, left: number, top: number, width: number, align: 'right' | 'center') {
+function drawCell(doc: PdfDoc, text: string, left: number, top: number, width: number, align: 'right' | 'center', size = 8.5) {
     if (!text) return;
     const parts = (text.match(SEGMENTS) || []).filter(Boolean).map((part) => (
         DIGIT_RUN.test(part) ? part.split('').reverse().join('') : part
     ));
-    const widths = parts.map((part) => doc.widthOfString(part));
-    const total = widths.reduce((sum, w) => sum + w, 0);
+    // Nothing on the page is cut short: a long cell steps its type size down until it fits.
+    let fontSize = size;
+    doc.fontSize(fontSize);
+    let widths = parts.map((part) => doc.widthOfString(part));
+    let total = widths.reduce((sum, w) => sum + w, 0);
+    while (total > width && fontSize > 6.2) {
+        fontSize = Math.round((fontSize - 0.3) * 10) / 10;
+        doc.fontSize(fontSize);
+        widths = parts.map((part) => doc.widthOfString(part));
+        total = widths.reduce((sum, w) => sum + w, 0);
+    }
     // x walks from the right edge of the line leftwards, one run at a time.
     let x = align === 'center' ? left + (width + total) / 2 : left + width;
     parts.forEach((part, index) => {
@@ -150,7 +159,7 @@ export async function buildClassReportPdf(data: ClassReportData): Promise<Buffer
                     const w = widths[index];
                     x -= w;
                     doc.font(hasLatin(column.label) ? 'latin-bold' : 'ar-bold');
-                    drawCell(doc, fit(doc, clean(column.label), w - 8), x + 4, top + 8, w - 8, column.align || 'center');
+                    drawCell(doc, clean(column.label), x + 4, top + 8, w - 8, column.align || 'center', 8);
                 });
                 return top + HEADER_H;
             };
@@ -172,7 +181,7 @@ export async function buildClassReportPdf(data: ClassReportData): Promise<Buffer
                     x -= w;
                     const text = clean(cell);
                     doc.font(hasLatin(text) || isNumeric(text) ? 'latin' : 'ar');
-                    drawCell(doc, fit(doc, text, w - 8), x + 4, y + 7, w - 8, data.columns[index].align || 'center');
+                    drawCell(doc, text, x + 4, y + 7, w - 8, data.columns[index].align || 'center', 8.5);
                 });
                 doc.moveTo(MARGIN, y + ROW_H).lineTo(pageW - MARGIN, y + ROW_H).strokeColor('#E2EAEF').stroke();
                 y += ROW_H;
