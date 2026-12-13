@@ -48,10 +48,12 @@ export type ClassReportData = {
 };
 
 const FONT_DIR = path.join(process.cwd(), 'assets/fonts');
-const ARABIC = path.join(FONT_DIR, 'NotoSansArabic-Regular.ttf');
-const ARABIC_BOLD = path.join(FONT_DIR, 'NotoSansArabic-Bold.ttf');
-const LATIN = path.join(FONT_DIR, 'DejaVuSans.ttf');
-const LATIN_BOLD = path.join(FONT_DIR, 'DejaVuSans-Bold.ttf');
+// One face for the whole document: it carries Arabic, Latin, both digit sets and the
+// punctuation the report uses, so nothing in the table can fall back to an empty box.
+const ARABIC = path.join(FONT_DIR, 'DejaVuSans.ttf');
+const ARABIC_BOLD = path.join(FONT_DIR, 'DejaVuSans-Bold.ttf');
+const LATIN = ARABIC;
+const LATIN_BOLD = ARABIC_BOLD;
 
 const MARGIN = 30;
 const HEADER_H = 26;
@@ -63,20 +65,39 @@ const hasLatin = (text: string) => /[A-Za-z]/.test(text);
 
 /** The Arabic face has no em dash or middle dot, so those would print as empty boxes. */
 const clean = (text: string) => String(text ?? '')
-    .replace(/\u2014|\u2013/g, '-')
+    .replace(/\u2014|\u2013/g, '،')
     .replace(/\u00b7/g, '،')
-    // The Arabic shaper drops a plain space between two Arabic words, so use a non-breaking one.
+    .replace(/ - /g, '، ')
+    // The Arabic shaper drops a plain space between two Arabic words, so pin it.
     .replace(/ ([\u0600-\u06FF])/g, '\u00a0$1')
     .replace(/([\u0600-\u06FF]) /g, '$1\u00a0');
+
+const isNumeric = (text: string) => /^[\u0660-\u0669\u06f0-\u06f9\d-]+$/.test(text.trim());
 
 const arabicDigits = (value: number | string) => String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 /** Draws a single line, positioned by measured width, so spaces survive untouched. */
+const DIGIT_RUN = /^[\u0660-\u0669]+$/;
+const SEGMENTS = /[\u0660-\u0669]+|\s+|[^\s\u0660-\u0669]+/g;
+
+/**
+ * Draws one line right to left, placing each run of Arabic-Indic digits on its own so the
+ * number keeps the order it was typed. Handing pdfkit a number next to Arabic text lets it
+ * flip the digits, and a lone run is flipped too, so each run is reversed once here.
+ */
 function drawCell(doc: PdfDoc, text: string, left: number, top: number, width: number, align: 'right' | 'center') {
     if (!text) return;
-    const measured = doc.widthOfString(text);
-    const x = align === 'center' ? left + (width - measured) / 2 : left + width - measured;
-    doc.text(text, x, top, { lineBreak: false });
+    const parts = (text.match(SEGMENTS) || []).filter(Boolean).map((part) => (
+        DIGIT_RUN.test(part) ? part.split('').reverse().join('') : part
+    ));
+    const widths = parts.map((part) => doc.widthOfString(part));
+    const total = widths.reduce((sum, w) => sum + w, 0);
+    // x walks from the right edge of the line leftwards, one run at a time.
+    let x = align === 'center' ? left + (width + total) / 2 : left + width;
+    parts.forEach((part, index) => {
+        x -= widths[index];
+        doc.text(part, x, top, { lineBreak: false });
+    });
 }
 
 function fit(doc: PdfDoc, text: string, width: number): string {
@@ -116,14 +137,15 @@ export async function buildClassReportPdf(data: ClassReportData): Promise<Buffer
                 drawCell(doc, clean(data.title), MARGIN, MARGIN, usableW, 'right');
                 doc.font('ar').fontSize(10).fillColor('#4A5C6A');
                 drawCell(doc, clean(data.subtitle), MARGIN, MARGIN + 24, usableW, 'right');
-                drawCell(doc, clean(`${data.className} - ${data.dateLine}`), MARGIN, MARGIN + 39, usableW, 'right');
+                drawCell(doc, clean(data.className), MARGIN, MARGIN + 38, usableW, 'right');
+                drawCell(doc, clean(data.dateLine), MARGIN, MARGIN + 51, usableW - doc.widthOfString(clean(data.className)) - 14, 'right');
                 doc.moveTo(MARGIN, MARGIN + 56).lineTo(pageW - MARGIN, MARGIN + 56).strokeColor('#C9D6DE').stroke();
             };
 
             const drawHeaderRow = (top: number) => {
                 doc.rect(MARGIN, top, usableW, HEADER_H).fill('#0B1728');
                 let x = pageW - MARGIN;
-                doc.fontSize(9).fillColor('#FFFFFF');
+                doc.fontSize(8).fillColor('#FFFFFF');
                 data.columns.forEach((column, index) => {
                     const w = widths[index];
                     x -= w;
@@ -149,7 +171,7 @@ export async function buildClassReportPdf(data: ClassReportData): Promise<Buffer
                     const w = widths[index];
                     x -= w;
                     const text = clean(cell);
-                    doc.font(hasLatin(text) ? 'latin' : 'ar');
+                    doc.font(hasLatin(text) || isNumeric(text) ? 'latin' : 'ar');
                     drawCell(doc, fit(doc, text, w - 8), x + 4, y + 7, w - 8, data.columns[index].align || 'center');
                 });
                 doc.moveTo(MARGIN, y + ROW_H).lineTo(pageW - MARGIN, y + ROW_H).strokeColor('#E2EAEF').stroke();
