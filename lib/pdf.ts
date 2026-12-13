@@ -1,0 +1,149 @@
+import PDFDocument from 'pdfkit';
+import path from 'node:path';
+
+/**
+ * The class report as a printable, right-to-left A4 landscape document.
+ *
+ * Text is drawn as the logical string: the PDF text layer shapes and orders Arabic itself, and
+ * re-ordering it here would render the words backwards. Latin-only cells (the university email)
+ * use a font with Latin glyphs, because the Arabic face has none.
+ */
+
+export type ReportColumn = { key: string; label: string; width: number; align?: 'right' | 'center' };
+
+export type ClassReportData = {
+    title: string;
+    subtitle: string;
+    className: string;
+    dateLine: string;
+    columns: ReportColumn[];
+    rows: string[][];
+    summary: string;
+};
+
+const FONT_DIR = path.join(process.cwd(), 'assets/fonts');
+const ARABIC = path.join(FONT_DIR, 'NotoSansArabic-Regular.ttf');
+const ARABIC_BOLD = path.join(FONT_DIR, 'NotoSansArabic-Bold.ttf');
+const LATIN = path.join(FONT_DIR, 'DejaVuSans.ttf');
+const LATIN_BOLD = path.join(FONT_DIR, 'DejaVuSans-Bold.ttf');
+
+const MARGIN = 30;
+const HEADER_H = 26;
+const ROW_H = 22;
+const TITLE_BLOCK = 66;
+const FOOTER_H = 26;
+
+const hasLatin = (text: string) => /[A-Za-z]/.test(text);
+
+/** The Arabic face has no em dash or middle dot, so those would print as empty boxes. */
+const clean = (text: string) => String(text ?? '')
+    .replace(/\u2014|\u2013/g, '-')
+    .replace(/\u00b7/g, '،')
+    // The Arabic shaper drops a plain space between two Arabic words, so use a non-breaking one.
+    .replace(/ ([\u0600-\u06FF])/g, '\u00a0$1')
+    .replace(/([\u0600-\u06FF]) /g, '$1\u00a0');
+
+const arabicDigits = (value: number | string) => String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+
+/** Draws a single line, positioned by measured width, so spaces survive untouched. */
+function drawCell(doc: PDFKit.PDFDocument, text: string, left: number, top: number, width: number, align: 'right' | 'center') {
+    if (!text) return;
+    const measured = doc.widthOfString(text);
+    const x = align === 'center' ? left + (width - measured) / 2 : left + width - measured;
+    doc.text(text, x, top, { lineBreak: false });
+}
+
+function fit(doc: PDFKit.PDFDocument, text: string, width: number): string {
+    if (!text) return '';
+    if (doc.widthOfString(text) <= width) return text;
+    let cut = text;
+    while (cut.length > 1 && doc.widthOfString(`${cut}…`) > width) cut = cut.slice(0, -1);
+    return `${cut}…`;
+}
+
+export function buildClassReportPdf(data: ClassReportData): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+        try {
+            const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0, bufferPages: true, autoFirstPage: true });
+            doc.registerFont('ar', ARABIC);
+            doc.registerFont('ar-bold', ARABIC_BOLD);
+            doc.registerFont('latin', LATIN);
+            doc.registerFont('latin-bold', LATIN_BOLD);
+
+            const chunks: Buffer[] = [];
+            doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+            doc.on('end', () => resolve(Buffer.concat(chunks)));
+            doc.on('error', reject);
+
+            const pageW = doc.page.width;
+            const pageH = doc.page.height;
+            const usableW = pageW - MARGIN * 2;
+            const totalWidth = data.columns.reduce((sum, column) => sum + column.width, 0);
+            const scale = usableW / totalWidth;
+            const widths = data.columns.map((column) => column.width * scale);
+
+            const drawTitle = () => {
+                doc.font('ar-bold').fontSize(17).fillColor('#0B1728');
+                drawCell(doc, clean(data.title), MARGIN, MARGIN, usableW, 'right');
+                doc.font('ar').fontSize(10).fillColor('#4A5C6A');
+                drawCell(doc, clean(data.subtitle), MARGIN, MARGIN + 24, usableW, 'right');
+                drawCell(doc, clean(`${data.className} · ${data.dateLine}`), MARGIN, MARGIN + 39, usableW, 'right');
+                doc.moveTo(MARGIN, MARGIN + 56).lineTo(pageW - MARGIN, MARGIN + 56).strokeColor('#C9D6DE').stroke();
+            };
+
+            const drawHeaderRow = (top: number) => {
+                doc.rect(MARGIN, top, usableW, HEADER_H).fill('#0B1728');
+                let x = pageW - MARGIN;
+                doc.fontSize(9).fillColor('#FFFFFF');
+                data.columns.forEach((column, index) => {
+                    const w = widths[index];
+                    x -= w;
+                    doc.font(hasLatin(column.label) ? 'latin-bold' : 'ar-bold');
+                    drawCell(doc, fit(doc, clean(column.label), w - 8), x + 4, top + 8, w - 8, column.align || 'center');
+                });
+                return top + HEADER_H;
+            };
+
+            drawTitle();
+            let y = drawHeaderRow(MARGIN + TITLE_BLOCK);
+
+            data.rows.forEach((row, rowIndex) => {
+                if (y + ROW_H > pageH - FOOTER_H - MARGIN) {
+                    doc.addPage();
+                    drawTitle();
+                    y = drawHeaderRow(MARGIN + TITLE_BLOCK);
+                }
+                if (rowIndex % 2 === 1) doc.rect(MARGIN, y, usableW, ROW_H).fill('#F2F6F8');
+                let x = pageW - MARGIN;
+                doc.fontSize(8.5).fillColor('#12222F');
+                row.forEach((cell, index) => {
+                    const w = widths[index];
+                    x -= w;
+                    const text = clean(cell);
+                    doc.font(hasLatin(text) ? 'latin' : 'ar');
+                    drawCell(doc, fit(doc, text, w - 8), x + 4, y + 7, w - 8, data.columns[index].align || 'center');
+                });
+                doc.moveTo(MARGIN, y + ROW_H).lineTo(pageW - MARGIN, y + ROW_H).strokeColor('#E2EAEF').stroke();
+                y += ROW_H;
+            });
+
+            if (data.summary) {
+                if (y + 44 > pageH - FOOTER_H - MARGIN) { doc.addPage(); y = MARGIN; drawTitle(); }
+                doc.font('ar').fontSize(9).fillColor('#4A5C6A');
+                drawCell(doc, clean(data.summary), MARGIN, y + 14, usableW, 'right');
+            }
+
+            const range = doc.bufferedPageRange();
+            for (let i = 0; i < range.count; i += 1) {
+                doc.switchToPage(range.start + i);
+                doc.font('ar').fontSize(8.5).fillColor('#6B7B87');
+                drawCell(doc, `صفحة ${arabicDigits(i + 1)} من ${arabicDigits(range.count)}`, MARGIN, pageH - MARGIN + 2, usableW, 'center');
+                drawCell(doc, 'مستوى', MARGIN, pageH - MARGIN + 2, usableW, 'right');
+            }
+
+            doc.end();
+        } catch (error) {
+            reject(error);
+        }
+    });
+}

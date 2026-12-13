@@ -34,6 +34,9 @@ export function ClassReport() {
     return <div className="ms-page">
         <div className="ms-report">
             <div className="ms-report__toolbar">
+                <a href="/api/reports/class-pdf" className="ms-btn ms-btn--soft ms-btn--sm" download>
+                    <Icon name="file" size={15} /> تصدير PDF
+                </a>
                 <a href="/api/reports/class-xlsx" className="ms-btn ms-btn--primary ms-btn--sm" download>
                     <Icon name="file" size={15} /> تحميل النتائج Excel
                 </a>
