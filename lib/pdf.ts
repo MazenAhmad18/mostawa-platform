@@ -1,4 +1,3 @@
-import PDFDocument, { registerStdFonts } from 'pdfkit';
 import path from 'node:path';
 import Helvetica from 'pdfkit/standard-fonts/Helvetica';
 import HelveticaBold from 'pdfkit/standard-fonts/HelveticaBold';
@@ -14,11 +13,21 @@ import TimesItalic from 'pdfkit/standard-fonts/TimesItalic';
 import TimesBoldItalic from 'pdfkit/standard-fonts/TimesBoldItalic';
 
 
+type PdfDoc = any;
+let pdfkitModule: any = null;
+async function loadPdfkit(): Promise<any> {
+    if (!pdfkitModule) {
+        // Loaded at run time so the package keeps its own directory (and its standard fonts).
+        pdfkitModule = await import('pdfkit');
+    }
+    return pdfkitModule;
+}
+
 let stdFontsReady = false;
-function ensureStdFonts() {
+function ensureStdFonts(mod: any) {
     if (stdFontsReady) return;
     try {
-        registerStdFonts({
+        mod.registerStdFonts({
             Helvetica, HelveticaBold, HelveticaOblique, HelveticaBoldOblique,
             Courier, CourierBold, CourierOblique, CourierBoldOblique,
             'Times-Roman': TimesRoman, 'Times-Bold': TimesBold,
@@ -65,14 +74,14 @@ const clean = (text: string) => String(text ?? '')
 const arabicDigits = (value: number | string) => String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 /** Draws a single line, positioned by measured width, so spaces survive untouched. */
-function drawCell(doc: PDFKit.PDFDocument, text: string, left: number, top: number, width: number, align: 'right' | 'center') {
+function drawCell(doc: PdfDoc, text: string, left: number, top: number, width: number, align: 'right' | 'center') {
     if (!text) return;
     const measured = doc.widthOfString(text);
     const x = align === 'center' ? left + (width - measured) / 2 : left + width - measured;
     doc.text(text, x, top, { lineBreak: false });
 }
 
-function fit(doc: PDFKit.PDFDocument, text: string, width: number): string {
+function fit(doc: PdfDoc, text: string, width: number): string {
     if (!text) return '';
     if (doc.widthOfString(text) <= width) return text;
     let cut = text;
@@ -80,10 +89,12 @@ function fit(doc: PDFKit.PDFDocument, text: string, width: number): string {
     return `${cut}…`;
 }
 
-export function buildClassReportPdf(data: ClassReportData): Promise<Buffer> {
+export async function buildClassReportPdf(data: ClassReportData): Promise<Buffer> {
+    const mod = await loadPdfkit();
+    const PDFDocument = mod.default || mod;
+    ensureStdFonts(mod);
     return new Promise((resolve, reject) => {
         try {
-            ensureStdFonts();
             const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0, bufferPages: true, autoFirstPage: true });
             doc.registerFont('ar', ARABIC);
             doc.registerFont('ar-bold', ARABIC_BOLD);
