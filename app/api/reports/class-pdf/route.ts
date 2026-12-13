@@ -81,6 +81,10 @@ export async function GET() {
             },
         });
     } catch (error) {
-        return fail(error);
+        console.error('[class-pdf]', error);
+        const message = error instanceof Error ? error.message : String(error);
+        return new Response(JSON.stringify({ error: 'PDF export failed', detail: message }), {
+            status: 500, headers: { 'content-type': 'application/json' },
+        });
     }
 }
