@@ -5,7 +5,7 @@ import type { AppState, Attempt, Question, Quiz, User } from './types';
 
 const emptyState: AppState = {
     users: [], quizzes: [], questions: [], editingQuizId: null, enrollments: [], attempts: [],
-    attemptOverrides: [], sessionUserId: null, activeAttempt: null, lastAttemptId: null,
+    attemptOverrides: [], announcements: [], announcementReads: [], sessionUserId: null, activeAttempt: null, lastAttemptId: null,
     selectedStudentId: null, theme: 'dark', notice: null,
 };
 
@@ -42,6 +42,10 @@ export type Store = {
     setQuizOpenToAll: (quizId: string, openToAll: boolean) => Promise<void>;
     setQuizTiming: (quizId: string, timing: { timeLimitMin: number; opensAt: string | null; closesAt: string | null }) => Promise<{ ok: boolean; error?: string }>;
     selectQuizForEdit: (quizId: string | null) => void;
+    postAnnouncement: (body: string) => Promise<{ ok: boolean; error?: string }>;
+    editAnnouncement: (id: string, body: string) => Promise<{ ok: boolean; error?: string }>;
+    deleteAnnouncement: (id: string) => Promise<void>;
+    markAnnouncementsRead: () => Promise<void>;
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -305,6 +309,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             }
         },
         setQuizPublished: async (quizId, published) => { await run(() => call('/api/quizzes/flags', { quizId, published })); },
+        postAnnouncement: async (body) => {
+            try {
+                await call('/api/announcements', { action: 'create', body });
+                await refresh();
+                return { ok: true };
+            } catch (failure) {
+                return { ok: false, error: (failure as Error).message };
+            }
+        },
+        editAnnouncement: async (id, body) => {
+            try {
+                await call('/api/announcements', { action: 'update', id, body });
+                await refresh();
+                return { ok: true };
+            } catch (failure) {
+                return { ok: false, error: (failure as Error).message };
+            }
+        },
+        deleteAnnouncement: async (id) => { await run(() => call('/api/announcements', { action: 'delete', id })); },
+        markAnnouncementsRead: async () => {
+            try {
+                await call('/api/announcements', { action: 'read' });
+                await refresh();
+            } catch {
+                // Offline: the marker simply stays until the page is opened with a connection.
+            }
+        },
         setQuizTiming: async (quizId, timing) => {
             try {
                 await call('/api/quizzes/time', { quizId, ...timing });

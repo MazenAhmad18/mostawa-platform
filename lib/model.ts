@@ -1,6 +1,6 @@
 import { query } from './db';
 import type {
-    ActiveAttempt, AppState, Attempt, AttemptOverride, Course, Enrollment, Lesson, Question, Quiz, User,
+    ActiveAttempt, Announcement, AppState, Attempt, AttemptOverride, Course, Enrollment, Lesson, Question, Quiz, User,
 } from '@/src/types';
 
 export type Model = AppState;
@@ -111,8 +111,21 @@ export async function loadModel(): Promise<Model> {
         studentId: row.student_id, quizId: row.quiz_id, maxAttempts: row.max_attempts,
     }));
 
+    const announcementRows = (await query('select * from announcements order by created_at desc')).rows;
+    const announcements: Announcement[] = announcementRows.map((row: any): Announcement => ({
+        id: row.id,
+        courseId: row.course_id,
+        authorId: row.author_id,
+        body: row.body,
+        createdAt: iso(row.created_at),
+        editedAt: row.edited_at ? iso(row.edited_at) : undefined,
+    }));
+    const announcementReads = (await query('select announcement_id, user_id, read_at from announcement_reads')).rows
+        .map((row: any) => ({ announcementId: row.announcement_id, userId: row.user_id, readAt: iso(row.read_at) }));
+
     return {
         users, courses, lessons, quizzes, questions, enrollments, attempts, attemptOverrides,
+        announcements, announcementReads,
         editingQuizId: null, sessionUserId: null, activeAttempt: null, lastAttemptId: null,
         selectedStudentId: null, theme: 'dark', notice: null,
     } as Model & { courses: Course[] };
@@ -157,6 +170,10 @@ export function studentSnapshot(model: Model, studentId: string): Snapshot {
     const quizzes = model.quizzes.filter((quiz) => quiz.published);
     const quizIds = new Set(quizzes.map((quiz) => quiz.id));
     const revealed = revealedQuestionIds(model, studentId);
+    // A student reads the announcements of the class they were approved into.
+    const myCourseIds = new Set(model.enrollments
+        .filter((enrollment) => enrollment.studentId === studentId && enrollment.status === 'approved')
+        .map((enrollment) => enrollment.courseId));
     return {
         ...model,
         users: [self, ...teachers],
@@ -166,6 +183,13 @@ export function studentSnapshot(model: Model, studentId: string): Snapshot {
         enrollments: model.enrollments.filter((enrollment) => enrollment.studentId === studentId),
         attempts: model.attempts.filter((attempt) => attempt.studentId === studentId),
         attemptOverrides: model.attemptOverrides.filter((override) => override.studentId === studentId),
+        announcements: model.announcements
+            .filter((item) => myCourseIds.has(item.courseId))
+            .map((item) => {
+                const read = model.announcementReads.find((mark) => mark.announcementId === item.id && mark.userId === studentId);
+                return read ? { ...item, readAt: read.readAt } : item;
+            }),
+        announcementReads: [],
         sessionUserId: studentId,
         activeAttempt: activeAttemptOf(model, studentId),
     } as Snapshot;
@@ -183,11 +207,21 @@ export function publicSnapshot(model: Model): Snapshot {
         enrollments: [],
         attempts: [],
         attemptOverrides: [],
+        announcements: [],
+        announcementReads: [],
         sessionUserId: null,
         activeAttempt: null,
     } as Snapshot;
 }
 
 export function teacherSnapshot(model: Model, teacherId: string): Snapshot {
-    return { ...model, sessionUserId: teacherId, activeAttempt: null } as Snapshot;
+    const courses = (model as Model & { courses?: Course[] }).courses || [];
+    const owned = new Set(courses.filter((course) => course.teacherId === teacherId).map((course) => course.id));
+    return {
+        ...model,
+        announcements: model.announcements.filter((item) => !owned.size || owned.has(item.courseId)),
+        announcementReads: [],
+        sessionUserId: teacherId,
+        activeAttempt: null,
+    } as Snapshot;
 }

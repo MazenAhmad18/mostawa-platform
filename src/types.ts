@@ -116,6 +116,17 @@ export interface AttemptOverride {
     maxAttempts: number;
 }
 
+export interface Announcement {
+    id: string;
+    courseId: string;
+    authorId: string;
+    body: string;
+    createdAt: string;
+    editedAt?: string;
+    /** Set on a student's copy when that student has opened the announcements page since it was posted. */
+    readAt?: string;
+}
+
 export interface AppState {
     users: User[];
     quizzes: Quiz[];
@@ -124,6 +135,8 @@ export interface AppState {
     enrollments: Enrollment[];
     attempts: Attempt[];
     attemptOverrides: AttemptOverride[];
+    announcements: Announcement[];
+    announcementReads: { announcementId: string; userId: string; readAt: string }[];
     sessionUserId: string | null;
     activeAttempt: ActiveAttempt | null;
     lastAttemptId: string | null;

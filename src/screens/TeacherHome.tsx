@@ -7,6 +7,7 @@ import {
     currentUnit, formatDate, frequentWeakPoints, pendingEnrollments, pct, quizById, studentWeakPoints, toAr,
 } from '../logic';
 import { Avatar, Bar, Icon, Metric, Pill, SectionHead } from '../ui';
+import { TeacherAnnouncements } from './Announcements';
 
 const filters = [
     { key: 'all', label: 'الكل' },
@@ -126,6 +127,8 @@ export function TeacherHome() {
             </section>
 
             <aside className="ms-side">
+                <TeacherAnnouncements />
+
                 <div className="ms-card">
                     <h2 className="ms-h2">متوسط درجات كل اختبار</h2>
                     <div className="ms-muted ms-small">متوسط المحاولات المسلّمة في كل اختبار لوحده — مش متوسط الفصل اللي فوق</div>

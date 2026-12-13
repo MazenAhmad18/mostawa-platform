@@ -6,6 +6,7 @@ import {
     progressPercent, quizQuestions, quizState, studentAttempts, studentWeakPoints, toAr,
 } from '../logic';
 import { Bar, Icon, Metric, Pill, SectionHead } from '../ui';
+import { StudentAnnouncements } from './Announcements';
 
 export function StudentHome() {
     const { state, startQuiz } = useStore();
@@ -44,6 +45,8 @@ export function StudentHome() {
             <Metric icon="target" label="متوسط درجاتك" value={average === null ? '—' : pct(average)} sub={`الحد الأدنى للاجتياز ${toAr(quizzes[0]?.passScore ?? 68)}٪`} />
             <Metric icon="bars" label="المستوى الحالي" value={quizzes.length ? `الوحدة ${toAr(unit)}` : '—'} sub={!quizzes.length ? 'مفيش اختبارات منشورة لسه' : unit <= quizzes.length ? quizzes[unit - 1].title.replace(/^اختبار الوحدة [٠-٩]+: /, '') : 'أتممت المقرر'} />
         </div>
+
+        <StudentAnnouncements />
 
         <div className="ms-split">
             <section className="ms-card ms-card--path">
