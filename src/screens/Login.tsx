@@ -89,12 +89,9 @@ export function Login() {
 
                 <div className="ms-note">
                     <Icon name="alert" size={15} />
-                    <span>الحساب الجديد لا يعمل قبل موافقة مسؤول النظام. لو لسه مسجّل، استنى لحد ما يتم تفعيل حسابك.</span>
+                    <span>الحسابات بتتعمل عن طريق مسؤول النظام. لو معندكش حساب، كلّم مسؤول النظام يعملك واحد.</span>
                 </div>
-                {role === 'student' ? <div className="ms-auth__foot ms-auth__foot--signup">
-                    <span>مفيش عندك حساب؟ اعمل حساب جديد واختار معلمك، وطلبك بيروح لمسؤول النظام يوافق عليه.</span>
-                    <Link to="/register" className="ms-btn ms-btn--soft ms-btn--sm">إنشاء حساب جديد</Link>
-                </div> : <div className="ms-auth__foot">حساب المعلم ومسؤول النظام بيعملهم مسؤول النظام نفسه.</div>}
+                <div className="ms-auth__foot">حساب الطالب والمعلم ومسؤول النظام بيعملهم مسؤول النظام نفسه.</div>
             </div>
             <div className="ms-auth__side">
                 <div className="ms-eyebrow">مفتاح الدخول</div>

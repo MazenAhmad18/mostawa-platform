@@ -25,7 +25,6 @@ export type Store = {
     error: string | null;
     /** When the data on screen was taken from the server, if it is a cached copy shown offline. */
     dataAsOf: string | null;
-    register: (input: { name: string; email: string; password: string; studentNo: string; phone: string; teacherId: string }) => Promise<{ ok: boolean; errors: Record<string, string> }>;
     login: (email: string, password: string, role: 'student' | 'teacher' | 'admin') => Promise<LoginResult>;
     logout: () => Promise<void>;
     setTheme: (theme: 'dark' | 'light') => void;
@@ -178,18 +177,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
     }, [refresh]);
 
-    const register: Store['register'] = useCallback(async (input) => {
-        try {
-            const data = await call('/api/auth/register', input);
-            await refresh();
-            return { ok: true, errors: {} };
-        } catch (failure) {
-            const payload = (failure as any).payload || {};
-            if (payload.errors) return { ok: false, errors: payload.errors };
-            return { ok: false, errors: { email: (failure as Error).message } };
-        }
-    }, [refresh]);
-
     const login: Store['login'] = useCallback(async (email, password, role) => {
         try {
             await call('/api/auth/login', { email, password, role });
@@ -276,7 +263,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ready: server !== null,
         error,
         dataAsOf,
-        register,
         login,
         logout,
         setTheme,
@@ -413,7 +399,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         },
         setQuizOpenToAll: async (quizId, openToAll) => { await run(() => call('/api/quizzes/flags', { quizId, openToAll })); },
         selectQuizForEdit: (quizId) => { setEditingQuizId(quizId); writeSession('mostawa.editing', quizId); },
-    }), [state, busy, server, error, dataAsOf, register, login, logout, setTheme, startQuiz, answer, submitQuiz, decide, saveQuiz, run]);
+    }), [state, busy, server, error, dataAsOf, login, logout, setTheme, startQuiz, answer, submitQuiz, decide, saveQuiz, run]);
 
     return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

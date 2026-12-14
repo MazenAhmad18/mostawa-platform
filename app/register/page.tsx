@@ -1,6 +1,5 @@
-'use client';
-import { Register } from '@/src/screens/Register';
+import { Closed } from '@/src/screens/Closed';
 
 export default function Page() {
-    return <Register />;
+    return <Closed />;
 }

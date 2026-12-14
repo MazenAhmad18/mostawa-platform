@@ -1,19 +1,15 @@
 import { NextResponse } from 'next/server';
-import { fail, readBody } from '@/lib/http';
-import { registerAccount } from '@/lib/rules';
 
 export const runtime = 'nodejs';
 
-export async function POST(request: Request) {
-    try {
-        const body = await readBody<any>(request);
-        const result = await registerAccount({
-            name: String(body.name || ''), email: String(body.email || ''),
-            password: String(body.password || ''), studentNo: String(body.studentNo || ''),
-            phone: String(body.phone || ''), teacherId: String(body.teacherId || ''),
-        });
-        return NextResponse.json({ ok: true, id: result.id, teacherName: result.teacherName });
-    } catch (error) {
-        return fail(error);
-    }
+/**
+ * Self-registration is closed. Accounts are created by the system admin from the admin panel, so
+ * this endpoint no longer accepts anything — an old cached page that still posts here is refused
+ * with the same explanation the /register screen gives.
+ */
+export async function POST() {
+    return NextResponse.json(
+        { ok: false, error: 'الحسابات بتتعمل عن طريق مسؤول النظام. كلّم مسؤول النظام لو محتاج حساب.' },
+        { status: 403 },
+    );
 }
