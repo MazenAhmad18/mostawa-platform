@@ -22,7 +22,15 @@ export function TeacherQuizEdit() {
     const editing = state.editingQuizId ? quizById(state.editingQuizId) : undefined;
     const overrides = editing ? state.attemptOverrides.filter((item) => item.quizId === editing.id) : [];
     const quizzes = allQuizzes();
-    const nextOrder = quizzes.length ? Math.max(...quizzes.map((quiz) => quiz.orderNo)) + 1 : 1;
+    // A new quiz belongs to the signed-in teacher's own course, and its unit number is the next
+    // free one inside that course. It used to be the seeded course id 'c1' and the seeded lesson
+    // 'l1', so any teacher other than the owner of the seeded course could not save a quiz at all
+    // (the server refused the course as not theirs) and a saved question pointed at another
+    // course's lesson.
+    const myCourse = (state.courses || []).find((course) => course.teacherId === teacher?.id);
+    const courseQuizzes = (state.quizzes || []).filter((quiz) => quiz.courseId === myCourse?.id);
+    const courseLessons = ((state as any).lessons || []).filter((lesson: any) => lesson.courseId === myCourse?.id);
+    const nextOrder = courseQuizzes.length ? Math.max(...courseQuizzes.map((quiz) => quiz.orderNo)) + 1 : 1;
     const shortTitle = (value: string) => value.replace(/^اختبار الوحدة [٠-٩0-9]+:\s*/, '').trim();
 
     const [title, setTitle] = useState(editing?.title ?? '');
@@ -137,10 +145,14 @@ export function TeacherQuizEdit() {
         setErrors(found);
         if (found.length) return;
 
+        if (!editing && !myCourse) {
+            setErrors(['مفيش مقرر مربوط بحسابك، فمش ممكن نحفظ اختبار. كلّم مسؤول النظام.']);
+            return;
+        }
         const quizId = editing?.id ?? nextId('qz');
         const quiz: Quiz = {
             id: quizId,
-            courseId: editing?.courseId ?? 'c1',
+            courseId: editing?.courseId ?? myCourse!.id,
             orderNo: Math.max(1, Math.min(99, orderNo)),
             title: title.trim(),
             passScore: Math.max(1, Math.min(100, passScore)),
@@ -154,7 +166,7 @@ export function TeacherQuizEdit() {
         const questions: Question[] = draft.map((question, index) => ({
             id: `${quizId}-q${index + 1}`,
             quizId,
-            lessonId: editing?.lessonIds[0] ?? 'l1',
+            lessonId: editing?.lessonIds[0] ?? courseLessons[0]?.id ?? '',
             topic: question.topic.trim() || topic,
             text: question.text.trim(),
             options: question.options.filter((option) => option.text.trim()).map((option, optionIndex) => ({ id: `${quizId}-q${index + 1}-o${optionIndex + 1}`, text: option.text.trim() })),
