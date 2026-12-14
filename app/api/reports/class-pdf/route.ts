@@ -49,17 +49,22 @@ export async function GET() {
 
         const course = ((model as any).courses || []).find((item: any) => item.teacherId === user.id);
         const today = new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
-        const averageOfClass = students.length
-            ? Math.round(students.reduce((sum, student) => sum + (averageScore(model, student.id) ?? 0), 0) / students.length)
-            : 0;
+        // The class average is the average of the students who actually have a score, the same
+        // figure the report screen shows. Counting a student who has not started as zero dragged
+        // the number down to ١٧ بالمئة in a class where the only graded student scored ١٠٠.
+        const scored = students.map((student) => averageScore(model, student.id)).filter((value): value is number => value !== null);
+        const averageOfClass = scored.length ? Math.round(scored.reduce((sum, value) => sum + value, 0) / scored.length) : null;
+        // The auto-created course is already named «مقرر …», so the prefix is added only once.
+        const courseName = course?.name || 'المقرر';
+        const courseLabel = courseName.startsWith('مقرر') ? courseName : `مقرر ${courseName}`;
         const fullMarkers = students.filter((student) => quizzes.length && passedCount(model, student.id) === quizzes.length).length;
 
         const buffer = await buildClassReportPdf({
             title: 'تقرير أداء الفصل - منصة مستوى',
-            subtitle: `مقرر ${course?.name || 'المقرر'} - ${arDigits(students.length)} طالباً - ${arDigits(quizzes.length)} اختبارات`,
+            subtitle: `${courseLabel} - ${arDigits(students.length)} طالباً - ${arDigits(quizzes.length)} اختبارات`,
             className: `الفصل الدراسي ${course?.term || ''}`.trim(),
             dateLine: today,
-            summary: `الأعمدة الأخيرة: درجة كل وحدة | متوسط الفصل ${arDigits(averageOfClass)} بالمئة - ${arDigits(fullMarkers)} طالباً أتمّوا كل الاختبارات`,
+            summary: `الأعمدة الأخيرة: درجة كل وحدة | متوسط الفصل ${averageOfClass === null ? '—' : `${arDigits(averageOfClass)} بالمئة`} - ${arDigits(fullMarkers)} طالباً أتمّوا كل الاختبارات`,
             columns: [
                 { key: 'n', label: '#', width: 22 },
                 { key: 'name', label: 'الطالب', width: 140 },

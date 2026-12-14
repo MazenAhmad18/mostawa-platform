@@ -18,13 +18,16 @@ export async function GET() {
         syncCatalog(model.quizzes, model.questions);
         const students = approvedStudents(model).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
         const quizzes = orderedQuizzes();
+        // The auto-created course is already named «مقرر …», so the prefix is added only once.
+        const courseName = ((model as any).courses || []).find((item: any) => item.teacherId === user.id)?.name || 'المقرر';
+        const courseLabel = courseName.startsWith('مقرر') ? courseName : `مقرر ${courseName}`;
 
         const header = ['#', 'الطالب', 'البريد الجامعي', 'الرقم الجامعي', 'عدد المحاولات', 'متوسط الدرجات', 'اختبارات مجتازة', 'نسبة التقدم', 'الحالة'];
         quizzes.forEach((quiz, index) => header.push(`اختبار ${toAr(index + 1)}`));
 
         const rows: (string | number | null)[][] = [
             ['تقرير أداء الفصل — منصة مستوى'],
-            [`مقرر ${((model as any).courses || []).find((item: any) => item.teacherId === user.id)?.name || 'المقرر'} · ${toAr(students.length)} طالباً · ${toAr(quizzes.length)} اختبارات`],
+            [`${courseLabel} · ${toAr(students.length)} طالباً · ${toAr(quizzes.length)} اختبارات`],
             [],
             header,
         ];
