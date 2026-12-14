@@ -49,6 +49,7 @@ export function Profile() {
     }
 
     const isTeacher = user.role === 'teacher';
+    const isAdmin = user.role === 'admin';
     const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => {
         setForm((current) => ({ ...current, [key]: event.target.value }));
         setNotice(null);
@@ -63,7 +64,7 @@ export function Profile() {
         if (!/^[\u0600-\u06FFa-zA-Z\s.\-']+$/.test(name)) return setNotice({ tone: 'bad', text: 'الاسم حروف فقط بدون أرقام (النقطة والشرطة مسموحين).' });
         const phone = form.phone.trim();
         if (phone && !/^[0-9]{10,15}$/.test(phone)) return setNotice({ tone: 'bad', text: 'رقم الهاتف أرقام فقط، من ١٠ إلى ١٥ رقماً.' });
-        if (!isTeacher) {
+        if (!isTeacher && !isAdmin) {
             const studentNo = form.studentNo.trim();
             if (!studentNo) return setNotice({ tone: 'bad', text: 'الرقم الجامعي مطلوب.' });
             const savedNo = (user.studentNo || '').trim();
@@ -73,6 +74,7 @@ export function Profile() {
         }
         await updateProfile(user.id, isTeacher
             ? { name, phone, title: form.title.trim(), department: form.department.trim() }
+            : isAdmin ? { name, phone }
             : { name, phone, studentNo: form.studentNo.trim(), group: form.group.trim() });
         setNotice({ tone: 'ok', text: 'تم حفظ بياناتك، والاسم الجديد ظهر في الهيدر وكل الصفحات.' });
     };
@@ -93,13 +95,13 @@ export function Profile() {
 
     return <div className="ms-page">
         <SectionHead
-            eyebrow={isTeacher ? 'حساب المعلم' : 'حساب الطالب'}
+            eyebrow={isAdmin ? 'حساب مسؤول النظام' : isTeacher ? 'حساب المعلم' : 'حساب الطالب'}
             title="بياناتي"
             aside={<div className="ms-head-actions">
                 <Pill tone={user.status === 'active' ? 'good' : 'amber'} icon={user.status === 'active' ? 'check' : 'clock'}>
                     {user.status === 'active' ? 'حساب مُفعّل' : 'بانتظار الموافقة'}
                 </Pill>
-                <Link to={isTeacher ? '/teacher' : '/student'} className="ms-btn ms-btn--outline ms-btn--sm">
+                <Link to={isAdmin ? '/admin' : isTeacher ? '/teacher' : '/student'} className="ms-btn ms-btn--outline ms-btn--sm">
                     <Icon name="right" size={15} /> رجوع للوحة
                 </Link>
             </div>}
@@ -128,7 +130,7 @@ export function Profile() {
                         <span>رقم الهاتف</span>
                         <input type="text" value={form.phone} onChange={set('phone')} placeholder="01xxxxxxxxx" dir="ltr" inputMode="numeric" />
                     </label>
-                    {isTeacher ? <>
+                    {isAdmin ? null : isTeacher ? <>
                         <label className="ms-field">
                             <span>الدرجة العلمية</span>
                             <input type="text" value={form.title} onChange={set('title')} placeholder="مثال: أستاذ مساعد" />

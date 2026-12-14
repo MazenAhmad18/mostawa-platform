@@ -50,16 +50,7 @@ export function StudentDetail() {
                 <div className="ms-muted ms-small" dir="ltr">{student.email}</div>
                 <div className="ms-noedit">
                     <span className="ms-muted ms-small">الرقم الجامعي</span>
-                    <input className="ms-noedit__input" dir="ltr" inputMode="numeric" value={no}
-                        onChange={(event) => { setNo(event.target.value); setNoMsg(null); }} aria-label="الرقم الجامعي" />
-                    <button type="button" className="ms-btn ms-btn--soft ms-btn--xs" disabled={savingNo}
-                        onClick={async () => {
-                            setSavingNo(true);
-                            try { await updateStudentNumber(student.id, no.trim()); setNoMsg({ tone: 'ok', text: 'تم حفظ الرقم الجامعي.' }); }
-                            catch (failure) { setNoMsg({ tone: 'bad', text: (failure as Error).message }); }
-                            finally { setSavingNo(false); }
-                        }}>حفظ</button>
-                    {noMsg ? <span className={`ms-noedit__msg ${noMsg.tone === 'bad' ? 'is-bad' : 'is-ok'}`}>{noMsg.text}</span> : null}
+                    <span dir="ltr">{student.studentNo || '—'}</span>
                 </div>
             </div>
             <Pill tone={average !== null && average >= 68 ? 'good' : 'amber'}>{average !== null && average >= 68 ? 'أداء مستقر' : 'يحتاج متابعة'}</Pill>

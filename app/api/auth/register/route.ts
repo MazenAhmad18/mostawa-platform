@@ -10,9 +10,9 @@ export async function POST(request: Request) {
         const result = await registerAccount({
             name: String(body.name || ''), email: String(body.email || ''),
             password: String(body.password || ''), studentNo: String(body.studentNo || ''),
-            phone: String(body.phone || ''),
+            phone: String(body.phone || ''), teacherId: String(body.teacherId || ''),
         });
-        return NextResponse.json({ ok: true, id: result.id });
+        return NextResponse.json({ ok: true, id: result.id, teacherName: result.teacherName });
     } catch (error) {
         return fail(error);
     }

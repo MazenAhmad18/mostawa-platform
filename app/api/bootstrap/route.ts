@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { currentUser } from '@/lib/auth';
-import { loadModel, publicSnapshot, studentSnapshot, teacherSnapshot } from '@/lib/model';
+import { loadModel, adminSnapshot, publicSnapshot, studentSnapshot, teacherSnapshot } from '@/lib/model';
 import { fail } from '@/lib/http';
 import { markAnnouncementsRead } from '@/lib/announcements';
 
@@ -13,9 +13,11 @@ export async function GET() {
         const model = await loadModel();
         const state = !user
             ? publicSnapshot(model)
-            : user.role === 'teacher'
-                ? teacherSnapshot(model, user.id)
-                : studentSnapshot(model, user.id);
+            : user.role === 'admin'
+                ? adminSnapshot(model, user.id)
+                : user.role === 'teacher'
+                    ? teacherSnapshot(model, user.id)
+                    : studentSnapshot(model, user.id);
         // Opening the app counts as seeing the class feed: the marker for these posts
         // is gone next time, even if the page is left before the browser sends a receipt.
         if (user && user.role === 'student') {

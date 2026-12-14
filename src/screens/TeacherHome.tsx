@@ -5,7 +5,7 @@ import { Loading } from '../../components/loading';
 import {
     orderedQuizzes,
     approvedStudents, averageScore, bestScore, classAverageOfAverages, classAverages, classPassRate,
-    currentUnit, formatDate, frequentWeakPoints, pendingEnrollments, pct, quizById, studentWeakPoints, toAr,
+    currentUnit, formatDate, frequentWeakPoints, pct, quizById, studentWeakPoints, toAr,
 } from '../logic';
 import { Avatar, Bar, Icon, Metric, Pill, SectionHead } from '../ui';
 import { TeacherAnnouncements } from './Announcements';
@@ -33,8 +33,8 @@ export function TeacherHome() {
     }
 
     const quizzes = orderedQuizzes();
+    const myCourse = (state.courses || []).find((course) => course.teacherId === teacher.id);
     const students = approvedStudents(state);
-    const pending = pendingEnrollments(state);
     const classAvg = classAverageOfAverages(state);
     const pass = classPassRate(state);
     const averages = classAverages(state);
@@ -64,12 +64,9 @@ export function TeacherHome() {
 
     return <div className="ms-page">
         <SectionHead
-            eyebrow="لوحة تحكم المعلم · مقرر تحليل وتصميم نظم المعلومات"
+            eyebrow={myCourse ? `لوحة تحكم المعلم · ${myCourse.name}` : 'لوحة تحكم المعلم'}
             title="أداء الطلاب"
             aside={<div className="ms-head-actions">
-                <Link to="/teacher/students/requests" className="ms-btn ms-btn--primary ms-btn--sm">
-                    <Icon name="users" size={15} /> طلبات التسجيل ({toAr(pending.length)})
-                </Link>
                 <Link to="/teacher/report" className="ms-btn ms-btn--outline ms-btn--sm">
                     <Icon name="file" size={15} /> تقرير أداء الفصل
                 </Link>
@@ -78,7 +75,6 @@ export function TeacherHome() {
 
         <div className="ms-metrics">
             <Metric icon="users" label="طلاب مُفعّلون" value={toAr(students.length)} sub={`${toAr(students.length)} من المجموعة`} />
-            <Metric icon="clock" label="بانتظار الموافقة" value={toAr(pending.length)} sub="طلبات جديدة تحتاج قرارك" />
             <Metric icon="trend" label="متوسط أداء الفصل" value={classAvg === null ? '—' : pct(classAvg)} sub="متوسط درجات كل طالب">
                 <Bar value={classAvg ?? 0} />
             </Metric>

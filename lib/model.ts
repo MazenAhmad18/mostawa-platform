@@ -164,16 +164,18 @@ function hideAnswers(question: Question, revealed: boolean): Question {
 
 export function studentSnapshot(model: Model, studentId: string): Snapshot {
     const self = model.users.find((user) => user.id === studentId)!;
-    const teachers = model.users.filter((user) => user.role === 'teacher').map((teacher) => ({
-        ...teacher, email: '', phone: undefined,
-    }));
-    const quizzes = model.quizzes.filter((quiz) => quiz.published);
-    const quizIds = new Set(quizzes.map((quiz) => quiz.id));
-    const revealed = revealedQuestionIds(model, studentId);
-    // A student reads the announcements of the class they were approved into.
+    // A student reads the class they were approved into: its quizzes, its teacher, its feed.
     const myCourseIds = new Set(model.enrollments
         .filter((enrollment) => enrollment.studentId === studentId && enrollment.status === 'approved')
         .map((enrollment) => enrollment.courseId));
+    const courses = (model as Model & { courses?: Course[] }).courses || [];
+    const myTeacherIds = new Set(courses.filter((course) => myCourseIds.has(course.id)).map((course) => course.teacherId));
+    const teachers = model.users
+        .filter((user) => user.role === 'teacher' && (!myTeacherIds.size || myTeacherIds.has(user.id)))
+        .map((teacher) => ({ ...teacher, email: '', phone: undefined }));
+    const quizzes = model.quizzes.filter((quiz) => quiz.published && myCourseIds.has(quiz.courseId));
+    const quizIds = new Set(quizzes.map((quiz) => quiz.id));
+    const revealed = revealedQuestionIds(model, studentId);
     return {
         ...model,
         users: [self, ...teachers],
@@ -214,12 +216,46 @@ export function publicSnapshot(model: Model): Snapshot {
     } as Snapshot;
 }
 
-export function teacherSnapshot(model: Model, teacherId: string): Snapshot {
-    const courses = (model as Model & { courses?: Course[] }).courses || [];
-    const owned = new Set(courses.filter((course) => course.teacherId === teacherId).map((course) => course.id));
+/**
+ * The admin sees the accounts and who is enrolled, and nothing else: no quizzes, no questions, no
+ * attempts, no grades. That is the shape of the role, enforced where the data is handed out.
+ */
+export function adminSnapshot(model: Model, adminId: string): Snapshot {
     return {
         ...model,
-        announcements: model.announcements.filter((item) => !owned.size || owned.has(item.courseId)),
+        quizzes: [],
+        questions: [],
+        attempts: [],
+        attemptOverrides: [],
+        announcements: [],
+        announcementReads: [],
+        sessionUserId: adminId,
+        activeAttempt: null,
+    } as Snapshot;
+}
+
+export function teacherSnapshot(model: Model, teacherId: string): Snapshot {
+    const courses = (model as Model & { courses?: Course[] }).courses || [];
+    // A teacher sees the courses they own, and only the students, quizzes, attempts and grades
+    // that belong to those courses. Nothing from a colleague's course reaches them.
+    const owned = new Set(courses.filter((course) => course.teacherId === teacherId).map((course) => course.id));
+    // Only students the admin approved, and only while the account is active. A pending request is
+    // the admin's to see, not the teacher's.
+    const enrollments = model.enrollments
+        .filter((enrollment) => owned.has(enrollment.courseId) && enrollment.status === 'approved');
+    const studentIds = new Set(enrollments.map((enrollment) => enrollment.studentId));
+    const quizzes = model.quizzes.filter((quiz) => owned.has(quiz.courseId));
+    const quizIds = new Set(quizzes.map((quiz) => quiz.id));
+    return {
+        ...model,
+        users: model.users.filter((user) => user.id === teacherId
+            || (user.role === 'student' && studentIds.has(user.id) && user.status === 'active')),
+        quizzes,
+        questions: model.questions.filter((question) => quizIds.has(question.quizId)),
+        enrollments,
+        attempts: model.attempts.filter((attempt) => quizIds.has(attempt.quizId)),
+        attemptOverrides: model.attemptOverrides.filter((override) => quizIds.has(override.quizId)),
+        announcements: model.announcements.filter((item) => owned.has(item.courseId)),
         announcementReads: [],
         sessionUserId: teacherId,
         activeAttempt: null,

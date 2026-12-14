@@ -7,19 +7,21 @@ create table if not exists users (
   name          text not null,
   email         text not null,
   password_hash text not null,
-  role          text not null check (role in ('student', 'teacher')),
+  role          text not null check (role in ('student', 'teacher', 'admin')),
   student_no    text,
   group_name    text,
   title         text,
   department    text,
   phone         text,
-  status        text not null default 'pending' check (status in ('pending', 'active', 'rejected')),
+  status        text not null default 'pending' check (status in ('pending', 'active', 'rejected', 'inactive')),
   photo         text,
   must_change_password boolean not null default false,
   created_at    timestamptz not null default now()
 );
 create unique index if not exists users_email_unique on users (lower(email));
 create unique index if not exists users_student_no_unique on users (student_no) where student_no is not null;
+-- Exactly one system administrator («مسؤول النظام»), and it is not a teacher or a student.
+create unique index if not exists users_one_admin on users (role) where role = 'admin';
 
 create table if not exists sessions (
   token_hash text primary key,

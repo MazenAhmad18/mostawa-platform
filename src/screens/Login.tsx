@@ -5,10 +5,12 @@ import { useStore } from '../store';
 import { Loading } from '../../components/loading';
 import { Icon, Logo, PasswordInput } from '../ui';
 
+type LoginRole = 'student' | 'teacher' | 'admin';
+
 export function Login() {
     const { state, login, ready } = useStore();
     const router = useRouter();
-    const [role, setRole] = useState<'student' | 'teacher'>('student');
+    const [role, setRole] = useState<LoginRole>('student');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -21,7 +23,7 @@ export function Login() {
             <div className="ms-card ms-card--center">
                 <h2 className="ms-h2">أنت مسجّل الدخول بالفعل</h2>
                 <p className="ms-muted">الحساب: {user?.name}</p>
-                <Link to={user?.role === 'teacher' ? '/teacher' : '/student'} className="ms-btn ms-btn--primary">الدخول إلى اللوحة</Link>
+                <Link to={user?.role === 'teacher' ? '/teacher' : user?.role === 'admin' ? '/admin' : '/student'} className="ms-btn ms-btn--primary">الدخول إلى اللوحة</Link>
             </div>
         </div>;
     }
@@ -37,7 +39,7 @@ export function Login() {
         }
         // Straight into the dashboard: making someone press a second button after signing in
         // reads as a stuck screen.
-        router.replace(role === 'teacher' ? '/teacher' : '/student');
+        router.replace(role === 'teacher' ? '/teacher' : role === 'admin' ? '/admin' : '/student');
     };
 
     return <div className="ms-page ms-page--auth">
@@ -54,6 +56,7 @@ export function Login() {
                 <div className="ms-tabs" role="tablist">
                     <button type="button" role="tab" aria-selected={role === 'student'} className={role === 'student' ? 'is-active' : ''} onClick={() => setRole('student')}>طالب</button>
                     <button type="button" role="tab" aria-selected={role === 'teacher'} className={role === 'teacher' ? 'is-active' : ''} onClick={() => setRole('teacher')}>معلم</button>
+                    <button type="button" role="tab" aria-selected={role === 'admin'} className={role === 'admin' ? 'is-active' : ''} onClick={() => setRole('admin')}>مسؤول النظام</button>
                 </div>
 
                 <label className="ms-field">
@@ -74,30 +77,30 @@ export function Login() {
 
                 <div className="ms-row-between">
                     <label className="ms-check"><input type="checkbox" defaultChecked /> تذكرني ٣٠ يوماً</label>
-                    <span className="ms-muted ms-small">نسيت كلمة المرور؟ كلّم معلم المقرر</span>
+                    <span className="ms-muted ms-small">نسيت كلمة المرور؟ كلّم مسؤول النظام</span>
                 </div>
 
                 {error ? <div className={`ms-alert ms-alert--${pending ? 'amber' : 'red'}`}>
                     <Icon name={pending ? 'clock' : 'alert'} size={16} />
-                    <span>{error}{pending ? ' — كلّم معلم المقرر لمراجعة طلبك.' : ''}</span>
+                    <span>{error}{pending ? ' — كلّم مسؤول النظام لمراجعة طلبك.' : ''}</span>
                 </div> : null}
 
                 <button type="button" className="ms-btn ms-btn--primary ms-btn--block" onClick={submit}>دخول</button>
 
                 <div className="ms-note">
                     <Icon name="alert" size={15} />
-                    <span>الحساب الجديد لا يعمل قبل موافقة المعلم. لو لسه مسجّل، استنى لحد ما يتم تفعيل حسابك.</span>
+                    <span>الحساب الجديد لا يعمل قبل موافقة مسؤول النظام. لو لسه مسجّل، استنى لحد ما يتم تفعيل حسابك.</span>
                 </div>
-                <div className="ms-auth__foot">مفيش عندك حساب؟ <Link to="/register">إنشاء حساب جديد</Link></div>
+                <div className="ms-auth__foot">مفيش عندك حساب؟ كلّم مسؤول النظام وهو بيعملك واحد.</div>
             </div>
             <div className="ms-auth__side">
                 <div className="ms-eyebrow">مفتاح الدخول</div>
-                <h2 className="ms-h2">حساب الطالب وحساب المعلم</h2>
+                <h2 className="ms-h2">حساب الطالب وحساب المعلم ومسؤول النظام</h2>
                 <p className="ms-muted">كل دور بيدخل على واجهة مختلفة، والمحتوى اللي يشوفه بيتحدد من دوره في قاعدة البيانات.</p>
                 <ul className="ms-list">
                     <li><Icon name="user" size={16} /> الطالب: يدرس الدروس، يدخل الاختبارات بالترتيب، ويشوف تقرير نقاط ضعفه.</li>
-                    <li><Icon name="shield" size={16} /> المعلم: يوافق على طلبات الالتحاق، ويتابع أداء المجموعة والتقارير.</li>
-                    <li><Icon name="lock" size={16} /> الحساب الجديد ما بيفتحش قبل موافقة المعلم.</li>
+                    <li><Icon name="shield" size={16} /> المعلم: يجهّز الاختبارات، ويتابع أداء المجموعة والتقارير.</li>
+                    <li><Icon name="lock" size={16} /> مسؤول النظام: بيعمل حسابات المعلمين والطلاب، وهو الوحيد اللي يضيف أو يشيل طالب. مالوش دعوة بالاختبارات ولا الدرجات.</li>
                 </ul>
             </div>
 

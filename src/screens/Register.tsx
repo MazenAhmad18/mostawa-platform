@@ -1,17 +1,37 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
 import { Icon, Logo, PasswordInput } from '../ui';
 
+type Teacher = { id: string; name: string; title?: string; department?: string };
+
 export function Register() {
     const { register } = useStore();
-    const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', studentNo: '', phone: '' });
+    const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', studentNo: '', phone: '', teacherId: '' });
     const [terms, setTerms] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [done, setDone] = useState(false);
+    const [done, setDone] = useState<string | null>(null);
+    const [teachers, setTeachers] = useState<Teacher[] | null>(null);
 
-    const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => {
-        setForm((current) => ({ ...current, [key]: event.target.value }));
+    // The choice of teacher is the whole point of this screen, so it comes from the server: the
+    // real teacher accounts, not a list written into the page.
+    useEffect(() => {
+        let alive = true;
+        fetch('/api/teachers', { cache: 'no-store' })
+            .then((response) => response.json())
+            .then((data) => {
+                if (!alive) return;
+                const list: Teacher[] = Array.isArray(data.teachers) ? data.teachers : [];
+                setTeachers(list);
+                setForm((current) => ({ ...current, teacherId: current.teacherId || list[0]?.id || '' }));
+            })
+            .catch(() => { if (alive) setTeachers([]); });
+        return () => { alive = false; };
+    }, []);
+
+    const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+        const value = event.target.value;
+        setForm((current) => ({ ...current, [key]: value }));
         setErrors((current) => ({ ...current, [key]: '' }));
     };
 
@@ -28,6 +48,7 @@ export function Register() {
         if (!form.studentNo.trim()) nextErrors.studentNo = 'الرقم الجامعي مطلوب';
         else if (!/^[0-9]{5,6}$/.test(form.studentNo.trim())) nextErrors.studentNo = 'الرقم الجامعي لازم يكون من ٥ إلى ٦ أرقام';
         if (form.phone && !/^[0-9]{10,15}$/.test(form.phone.trim())) nextErrors.phone = 'أرقام فقط، ١٠ أرقام على الأقل';
+        if (!form.teacherId) nextErrors.teacherId = 'اختار المعلم اللي عايز تنضم لمجموعته';
         if (!terms) nextErrors.terms = 'يجب الموافقة على سياسة الاستخدام';
 
         if (Object.keys(nextErrors).length) {
@@ -35,9 +56,10 @@ export function Register() {
             return;
         }
 
-        const result = await register({ name: form.name, email: form.email, password: form.password, studentNo: form.studentNo, phone: form.phone });
+        const result = await register(form);
         if (result.ok) {
-            setDone(true);
+            const teacher = teachers?.find((item) => item.id === form.teacherId);
+            setDone(teacher?.name || 'المعلم اللي اخترته');
         } else {
             setErrors(result.errors);
         }
@@ -47,38 +69,36 @@ export function Register() {
         return <div className="ms-page ms-page--auth">
             <div className="ms-card ms-card--center ms-card--pending">
                 <span className="ms-pending-icon"><Icon name="clock" size={26} /></span>
-                <h1 className="ms-h2">تم إنشاء الحساب — بانتظار موافقة المعلم</h1>
+                <h1 className="ms-h2">تم إنشاء الحساب — بانتظار موافقة مسؤول النظام</h1>
                 <p className="ms-muted">
-                    حسابك محفوظ بحالة «بانتظار الموافقة». أول ما يوافق معلم المقرر عليه يتحوّل إلى «مُفعّل» وتقدر تدخل
-                    وتاخد أول اختبار. التسجيل مش فاشل، بس محتاج قرار المعلم.
+                    حسابك محفوظ بحالة «بانتظار الموافقة»، وطلبك رايح لمسؤول النظام مش للمعلم. أول ما يوافق عليه
+                    بتدخل مجموعة <b>{done}</b> وتقدر تاخد أول اختبار.
                 </p>
                 <div className="ms-pending-steps">
-                    <div><span>١</span> طلبك وصل إلى لوحة المعلم</div>
-                    <div><span>٢</span> المعلم يوافق أو يرفض (مع سبب)</div>
-                    <div><span>٣</span> تدخل وتاخد الاختبار الأول</div>
+                    <div><span>١</span> طلبك وصل إلى مسؤول النظام</div>
+                    <div><span>٢</span> مسؤول النظام يوافق أو يرفض (مع سبب)</div>
+                    <div><span>٣</span> تدخل مجموعة {done} وتاخد الاختبار الأول</div>
                 </div>
                 <div className="ms-pending-actions">
                     <Link to="/login" className="ms-btn ms-btn--primary">الذهاب إلى تسجيل الدخول</Link>
                     <Link to="/" className="ms-btn ms-btn--outline">الصفحة الرئيسية</Link>
                 </div>
-                <div className="ms-note ms-note--soft">
-                    <Icon name="eye" size={15} />
-                    <span>لو عايز تشوف شاشة الموافقة من ناحية المعلم: ادخل بحساب المعلم من بيانات التجربة في شاشة الدخول.</span>
-                </div>
             </div>
         </div>;
     }
+
+    const noTeachers = teachers !== null && teachers.length === 0;
 
     return <div className="ms-page ms-page--auth">
         <div className="ms-auth ms-auth--wide">
             <div className="ms-auth__side">
                 <div className="ms-eyebrow">إنشاء حساب جديد</div>
                 <h2 className="ms-h2">التسجيل مش تفعيل</h2>
-                <p className="ms-muted">بعد التسجيل يفضل الحساب «بانتظار الموافقة» لحد ما المعلم يقرر، وبعدها بس تقدر تدخل المنصة.</p>
+                <p className="ms-muted">بتختار المعلم اللي عايز تنضم لمجموعته، وطلبك بيروح لمسؤول النظام. الحساب بيفضل «بانتظار الموافقة» لحد ما يقرر.</p>
                 <ul className="ms-list">
                     <li><Icon name="mail" size={16} /> البريد الإلكتروني والرقم الجامعي ما يتكرروش في قاعدة البيانات.</li>
                     <li><Icon name="key" size={16} /> كلمة المرور ٨ أحرف على الأقل وفيها حرف ورقم.</li>
-                    <li><Icon name="file" size={16} /> الرقم الجامعي بيربط حسابك بسجلات الكلية.</li>
+                    <li><Icon name="users" size={16} /> المعلم بيشوفك في قائمة طلابه بعد الموافقة بس.</li>
                 </ul>
             </div>
 
@@ -87,9 +107,21 @@ export function Register() {
                     <Logo size={34} />
                     <div>
                         <h1 className="ms-h2">إنشاء حساب</h1>
-                        <p className="ms-muted ms-small">حساب الطالب يفتح بعد موافقة المعلم</p>
+                        <p className="ms-muted ms-small">حساب الطالب يفتح بعد موافقة مسؤول النظام</p>
                     </div>
                 </div>
+
+                <label className="ms-field ms-field--wide">
+                    <span>المعلم اللي عايز تنضم لمجموعته *</span>
+                    <select className={errors.teacherId ? 'is-error' : ''} value={form.teacherId} onChange={set('teacherId')} disabled={!teachers || !teachers.length}>
+                        {!teachers ? <option value="">جارٍ تحميل قائمة المعلمين…</option> : null}
+                        {noTeachers ? <option value="">مفيش معلم متاح حالياً</option> : null}
+                        {teachers?.map((teacher) => <option key={teacher.id} value={teacher.id}>
+                            {teacher.title ? `${teacher.title} — ` : ''}{teacher.name}{teacher.department ? ` · ${teacher.department}` : ''}
+                        </option>)}
+                    </select>
+                    {errors.teacherId ? <em className="ms-error">{errors.teacherId}</em> : null}
+                </label>
 
                 <div className="ms-form-grid">
                     <label className="ms-field">
@@ -130,7 +162,7 @@ export function Register() {
                 </label>
                 {errors.terms ? <em className="ms-error">{errors.terms}</em> : null}
 
-                <button type="button" className="ms-btn ms-btn--primary ms-btn--block" onClick={submit}>إنشاء الحساب</button>
+                <button type="button" className="ms-btn ms-btn--primary ms-btn--block" onClick={submit} disabled={noTeachers}>إنشاء الحساب</button>
                 <div className="ms-auth__foot">عندك حساب؟ <Link to="/login">تسجيل الدخول</Link></div>
             </div>
         </div>

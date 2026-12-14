@@ -11,6 +11,13 @@ const emptyState: AppState = {
 
 type LoginResult = { ok: boolean; error?: string; status?: 'pending' | 'rejected' };
 
+export type AccountDraft = {
+    role: 'teacher' | 'student';
+    name: string; email: string; password: string;
+    studentNo?: string; group?: string; phone?: string; title?: string; department?: string;
+    teacherId?: string;
+};
+
 export type Store = {
     state: AppState;
     busy: boolean;
@@ -18,8 +25,8 @@ export type Store = {
     error: string | null;
     /** When the data on screen was taken from the server, if it is a cached copy shown offline. */
     dataAsOf: string | null;
-    register: (input: { name: string; email: string; password: string; studentNo: string; phone: string }) => Promise<{ ok: boolean; errors: Record<string, string> }>;
-    login: (email: string, password: string, role: 'student' | 'teacher') => Promise<LoginResult>;
+    register: (input: { name: string; email: string; password: string; studentNo: string; phone: string; teacherId: string }) => Promise<{ ok: boolean; errors: Record<string, string> }>;
+    login: (email: string, password: string, role: 'student' | 'teacher' | 'admin') => Promise<LoginResult>;
     logout: () => Promise<void>;
     setTheme: (theme: 'dark' | 'light') => void;
     startQuiz: (quizId: string, options?: { restart?: boolean }) => Promise<boolean>;
@@ -37,6 +44,14 @@ export type Store = {
     saveQuiz: (quiz: Quiz, questions: Question[]) => Promise<{ ok: boolean; error?: string }>;
     deleteQuiz: (quizId: string) => Promise<void>;
     deleteStudent: (studentId: string) => Promise<{ ok: boolean; error?: string }>;
+    /** مسؤول النظام: creates the teacher and student accounts. */
+    createAccount: (input: AccountDraft) => Promise<{ ok: boolean; error?: string; errors?: Record<string, string> }>;
+    /** First run only: creates the one admin account when none exists yet. */
+    setupAdmin: (input: { name: string; email: string; password: string }) => Promise<{ ok: boolean; error?: string; errors?: Record<string, string> }>;
+    /** Stops or restarts a teacher or student account. */
+    setAccountActive: (accountId: string, active: boolean) => Promise<{ ok: boolean; error?: string }>;
+    /** Moves a student into another teacher's class. */
+    moveStudent: (studentId: string, teacherId: string) => Promise<{ ok: boolean; error?: string }>;
     resetStudentPassword: (studentId: string) => Promise<{ ok: boolean; password?: string; name?: string; error?: string }>;
     setQuizPublished: (quizId: string, published: boolean) => Promise<void>;
     setQuizOpenToAll: (quizId: string, openToAll: boolean) => Promise<void>;
@@ -305,6 +320,44 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 return { ok: true };
             } catch (failure) {
                 setError((failure as Error).message);
+                return { ok: false, error: (failure as Error).message };
+            }
+        },
+        createAccount: async (input) => {
+            try {
+                await call('/api/admin/accounts', input);
+                await refresh();
+                return { ok: true };
+            } catch (failure) {
+                const payload = (failure as any).payload || {};
+                return { ok: false, error: (failure as Error).message, errors: payload.errors };
+            }
+        },
+        setupAdmin: async (input) => {
+            try {
+                await call('/api/admin/setup', input);
+                await refresh();
+                return { ok: true };
+            } catch (failure) {
+                const payload = (failure as any).payload || {};
+                return { ok: false, error: (failure as Error).message, errors: payload.errors };
+            }
+        },
+        setAccountActive: async (accountId, active) => {
+            try {
+                await call('/api/admin/accounts/status', { accountId, active });
+                await refresh();
+                return { ok: true };
+            } catch (failure) {
+                return { ok: false, error: (failure as Error).message };
+            }
+        },
+        moveStudent: async (studentId, teacherId) => {
+            try {
+                await call('/api/admin/students/move', { studentId, teacherId });
+                await refresh();
+                return { ok: true };
+            } catch (failure) {
                 return { ok: false, error: (failure as Error).message };
             }
         },

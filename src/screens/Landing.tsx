@@ -9,7 +9,7 @@ import {
 import { Bar, Icon, Metric, Pill, SectionHead } from '../ui';
 
 const steps = [
-    { n: 1, title: 'سجّل وانتظر موافقة المعلم', text: 'حسابك يفضل «بانتظار الموافقة» لحد ما المعلم يقبله في مجموعته.' },
+    { n: 1, title: 'سجّل وانتظر موافقة مسؤول النظام', text: 'حسابك يفضل «بانتظار الموافقة» لحد ما مسؤول النظام يفعّله أو يضيفه بنفسه.' },
     { n: 2, title: 'اختبر نفسك بالترتيب', text: 'كل اختبار مقفول لحد ما تجتاز اللي قبله بالدرجة المطلوبة.' },
     { n: 3, title: 'راجع نقاط ضعفك', text: 'تقرير فوري بيوريك الأسئلة الغلط والدروس اللي تراجعها قبل المحاولة الجديدة.' },
 ];
@@ -18,10 +18,12 @@ export function Landing() {
     const { state, ready } = useStore();
     const quizzes = orderedQuizzes();
     const sessionUser = state.users.find((user) => user.id === state.sessionUserId);
-    const demoStudent = sessionUser && sessionUser.role === 'student'
-        ? sessionUser
-        : state.users.find((user) => user.id === 'u-mazen') ?? state.users.find((user) => user.role === 'student');
     const isReal = !!(sessionUser && sessionUser.role === 'student');
+    // Only a signed-in student sees their own numbers here. A teacher or the admin sees no
+    // student's data on the public page, and a visitor sees the empty state.
+    const demoStudent = sessionUser
+        ? (isReal ? sessionUser : undefined)
+        : state.users.find((user) => user.id === 'u-mazen') ?? state.users.find((user) => user.role === 'student');
 
     const passed = demoStudent ? passedCount(state, demoStudent.id) : 0;
     const progress = demoStudent ? progressPercent(state, demoStudent.id) : 0;
@@ -31,7 +33,7 @@ export function Landing() {
         : undefined;
     const locked = demoStudent ? nextLockedQuiz(state, demoStudent.id) : undefined;
     const weak = demoStudent ? studentWeakPoints(state, demoStudent.id).slice(0, 2) : [];
-    const startHref = sessionUser ? (sessionUser.role === 'teacher' ? '/teacher' : '/student') : '/login';
+    const startHref = sessionUser ? (sessionUser.role === 'admin' ? '/admin' : sessionUser.role === 'teacher' ? '/teacher' : '/student') : '/login';
     const passMark = quizzes[0]?.passScore ?? 68;
     // A visitor can only enter the quizzes that are actually published.
     const publishedCount = quizzes.filter((quiz) => quiz.published).length;

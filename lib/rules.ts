@@ -31,15 +31,33 @@ const submittedCount = (model: Model, studentId: string, quizId: string) =>
 
 /* ------------------------------- accounts ------------------------------- */
 
-export type RegisterInput = { name: string; email: string; password: string; studentNo: string; phone: string };
+export type RegisterInput = { name: string; email: string; password: string; studentNo: string; phone: string; teacherId: string };
 
+/** The teachers a student may ask to join: active teacher accounts that already run a course. */
+export async function joinableTeachers() {
+    const { rows } = await query<any>(`
+        select u.id, u.name, u.title, u.department, c.id as course_id
+          from users u join courses c on c.teacher_id = u.id
+         where u.role = 'teacher' and u.status = 'active'
+         order by u.name`);
+    return rows.map((row: any) => ({
+        id: row.id as string, name: row.name as string,
+        title: row.title ?? undefined, department: row.department ?? undefined,
+        courseId: row.course_id as string,
+    }));
+}
+
+/**
+ * A student registers themselves, and chooses which teacher's class to join. The request waits
+ * for the admin: no teacher accepts or rejects anybody.
+ */
 export async function registerAccount(input: RegisterInput) {
     const model = await modelWithCatalog();
     const errors = validateRegistration(model, { ...input, confirm: input.password, terms: true });
     if (Object.keys(errors).length) throw new HttpError(422, 'راجع الحقول المطلوبة', 'validation', { errors });
 
-    const course = (await query<{ id: string }>('select id from courses order by id limit 1')).rows[0];
-    if (!course) throw new HttpError(500, 'مفيش مقرر مُعد على السيرفر');
+    const teacher = (await joinableTeachers()).find((item) => item.id === input.teacherId);
+    if (!teacher) throw new HttpError(422, 'اختار المعلم اللي عايز تنضم لمجموعته', 'validation', { errors: { teacherId: 'اختار المعلم اللي عايز تنضم لمجموعته' } });
 
     const id = newId('u');
     const now = new Date().toISOString();
@@ -49,23 +67,228 @@ export async function registerAccount(input: RegisterInput) {
             [id, input.name.trim(), input.email.trim().toLowerCase(), hashPassword(input.password),
              input.studentNo.trim(), input.phone.trim() || null, now]);
         await q(`insert into enrollments (id, student_id, course_id, status, requested_at)
-                 values ($1,$2,$3,'pending',$4)`, [newId('e'), id, course.id, now]);
+                 values ($1,$2,$3,'pending',$4)`, [newId('e'), id, teacher.courseId, now]);
     });
-    await audit(id, 'register', { email: input.email.trim().toLowerCase() });
-    return { id };
+    await audit(id, 'register', { email: input.email.trim().toLowerCase(), teacherId: teacher.id });
+    return { id, teacherName: teacher.name };
 }
 
-export async function loginAccount(email: string, password: string, role: 'student' | 'teacher') {
+/**
+ * The admin moves a student from one teacher's class to another. The enrollment follows the
+ * student, so the old teacher loses them from the list and the new teacher gains them.
+ */
+export async function moveStudent(user: SessionUser, studentId: string, teacherId: string) {
+    if (user.role !== 'admin') throw new HttpError(403, 'نقل الطلاب بين المعلمين لمسؤول النظام فقط');
+    const student = (await query<{ id: string; name: string; role: string }>(
+        'select id, name, role from users where id = $1', [studentId])).rows[0];
+    if (!student || student.role !== 'student') throw new HttpError(404, 'الطالب مش موجود');
+
+    const teacher = (await joinableTeachers()).find((item) => item.id === teacherId);
+    if (!teacher) throw new HttpError(404, 'المعلم مش موجود أو لسه معندوش مقرر');
+
+    const current = (await query<{ id: string; course_id: string }>(
+        'select id, course_id from enrollments where student_id = $1 order by requested_at limit 1', [studentId])).rows[0];
+    if (current && current.course_id === teacher.courseId) {
+        return { changed: false, teacherName: teacher.name };
+    }
+
+    await tx(async (q) => {
+        if (current) {
+            await q('update enrollments set course_id = $2, decided_at = now(), decided_by = $3 where id = $1',
+                [current.id, teacher.courseId, user.name]);
+        } else {
+            await q(`insert into enrollments (id, student_id, course_id, status, requested_at, decided_at, decided_by)
+                     values ($1,$2,$3,'approved',now(),now(),$4)`, [newId('e'), studentId, teacher.courseId, user.name]);
+        }
+    });
+    await audit(user.id, 'student_move', { studentId, teacherId: teacher.id, courseId: teacher.courseId });
+    return { changed: true, teacherName: teacher.name };
+}
+
+/* ----------------------------- system admin ----------------------------- */
+
+/**
+ * The «مسؤول النظام» role arrived after the platform was live, so the role check in the
+ * database is widened the first time an admin action runs. Every statement is idempotent, and
+ * the app itself applies it, so a deployment needs no manual SQL step.
+ */
+let adminSchema: Promise<void> | null = null;
+export function ensureAdminSchema(): Promise<void> {
+    if (!adminSchema) {
+        adminSchema = (async () => {
+            await query(`do $$
+declare c record;
+begin
+    for c in select conname from pg_constraint
+              where conrelid = 'users'::regclass and contype = 'c'
+                and pg_get_constraintdef(oid) ilike '%role%'
+    loop
+        execute format('alter table users drop constraint %I', c.conname);
+    end loop;
+exception when others then null;
+end $$;`);
+            await query(`do $$ begin
+    alter table users add constraint users_role_check check (role in ('student', 'teacher', 'admin'));
+exception when duplicate_object then null;
+end $$;`);
+            await query("create unique index if not exists users_one_admin on users (role) where role = 'admin'");
+            await query(`do $$ begin
+    alter table users drop constraint if exists users_status_check;
+    alter table users add constraint users_status_check check (status in ('pending', 'active', 'rejected', 'inactive'));
+exception when duplicate_object then null;
+end $$;`);
+        })().catch((error) => { adminSchema = null; throw error; });
+    }
+    return adminSchema;
+}
+
+export async function adminExists(): Promise<boolean> {
+    await ensureAdminSchema();
+    const { rows } = await query<{ n: number }>("select count(*)::int as n from users where role = 'admin'");
+    return Number(rows[0]?.n || 0) > 0;
+}
+
+export type AccountInput = {
+    role: 'teacher' | 'student';
+    name: string; email: string; password: string;
+    studentNo?: string; group?: string; phone?: string; title?: string; department?: string;
+    /** Which teacher's class a new student joins. */
+    teacherId?: string;
+};
+
+const invalid = (field: string, message: string) => new HttpError(422, message, 'validation', { errors: { [field]: message } });
+
+function cleanAccount(model: Model, input: AccountInput) {
+    const role = input.role === 'teacher' ? 'teacher' : 'student';
+    const name = String(input.name || '').trim();
+    if (!name) throw invalid('name', 'الاسم مطلوب');
+    if (name.replace(/\s/g, '').length < 3) throw invalid('name', 'الاسم لازم يكون ٣ أحرف على الأقل');
+    if (!/^[\u0600-\u06FFa-zA-Z\s.\-']+$/.test(name)) throw invalid('name', 'الاسم حروف فقط بدون أرقام');
+
+    const email = String(input.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid('email', 'صيغة البريد غير صحيحة');
+    if (model.users.some((item) => item.email.toLowerCase() === email)) throw invalid('email', 'البريد ده مسجل بالفعل');
+
+    const password = String(input.password || '');
+    if (password.length < 8 || !/[0-9]/.test(password) || !/[a-zA-Z]/.test(password)) {
+        throw invalid('password', 'كلمة المرور ٨ أحرف على الأقل وفيها حرف ورقم');
+    }
+
+    const studentNo = String(input.studentNo || '').trim();
+    if (role === 'student') {
+        if (!/^[0-9]{5,6}$/.test(studentNo)) throw invalid('studentNo', 'الرقم الجامعي لازم يكون من ٥ إلى ٦ أرقام');
+        if (model.users.some((item) => (item.studentNo || '').trim() === studentNo)) throw invalid('studentNo', 'الرقم الجامعي مسجل لحساب تاني');
+    }
+
+    const phone = String(input.phone || '').trim();
+    if (phone && !/^[0-9]{10,15}$/.test(phone)) throw invalid('phone', 'رقم الهاتف أرقام فقط، من ١٠ إلى ١٥ رقماً');
+
+    return {
+        role, name, email, password, phone: phone || null,
+        studentNo: role === 'student' ? studentNo : null,
+        group: role === 'student' ? (String(input.group || '').trim() || null) : null,
+        title: role === 'teacher' ? (String(input.title || '').trim() || null) : null,
+        department: role === 'teacher' ? (String(input.department || '').trim() || null) : null,
+    };
+}
+
+/**
+ * The admin creates the account and the person enters with the password the admin typed, then
+ * has to choose their own: the admin never keeps working knowledge of somebody else's password.
+ */
+export async function createAccount(user: SessionUser, input: AccountInput) {
+    if (user.role !== 'admin') throw new HttpError(403, 'إنشاء الحسابات لمسؤول النظام فقط');
+    await ensureAdminSchema();
+    const model = await modelWithCatalog();
+    const clean = cleanAccount(model, input);
+    const id = newId('u');
+    const now = new Date().toISOString();
+
+    if (clean.role === 'student') {
+        const teachers = await joinableTeachers();
+        const teacher = input.teacherId ? teachers.find((item) => item.id === input.teacherId) : teachers[0];
+        if (!teacher) throw new HttpError(409, 'مفيش معلم عليه مقرر يستقبل الطالب. اعمل حساب معلم ومقرره الأول.');
+        await tx(async (q) => {
+            await q(`insert into users (id, name, email, password_hash, role, student_no, group_name, phone, status, must_change_password, created_at)
+                     values ($1,$2,$3,$4,'student',$5,$6,$7,'active',true,$8)`,
+                [id, clean.name, clean.email, hashPassword(clean.password), clean.studentNo, clean.group, clean.phone, now]);
+            await q(`insert into enrollments (id, student_id, course_id, status, requested_at, decided_at, decided_by)
+                     values ($1,$2,$3,'approved',$4,$4,$5)`, [newId('e'), id, teacher.courseId, now, user.name]);
+        });
+    } else {
+        await tx(async (q) => {
+            await q(`insert into users (id, name, email, password_hash, role, title, department, phone, status, must_change_password, created_at)
+                     values ($1,$2,$3,$4,'teacher',$5,$6,$7,'active',true,$8)`,
+                [id, clean.name, clean.email, hashPassword(clean.password), clean.title, clean.department, clean.phone, now]);
+            // A teacher without a class can never receive a student, so the account comes with its
+            // own course. The admin still does nothing else with it.
+            await q(`insert into courses (id, name, code, teacher_id, term) values ($1,$2,$3,$4,$5)`,
+                [newId('c'), `مقرر ${clean.name}`, `T-${crypto.randomUUID().slice(0, 6).toUpperCase()}`, id, String(new Date().getFullYear())]);
+        });
+    }
+
+    await audit(user.id, 'account_create', { id, role: clean.role, email: clean.email });
+    return { id, role: clean.role, name: clean.name, email: clean.email };
+}
+
+/**
+ * Switching an account off, or back on. A stopped account cannot sign in at all, and every
+ * session it already had is cut so the change takes effect immediately.
+ */
+export async function setAccountActive(user: SessionUser, accountId: string, active: boolean) {
+    if (user.role !== 'admin') throw new HttpError(403, 'إيقاف الحسابات أو تفعيلها لمسؤول النظام فقط');
+    const target = (await query<{ id: string; name: string; role: string; status: string }>(
+        'select id, name, role, status from users where id = $1', [accountId])).rows[0];
+    if (!target) throw new HttpError(404, 'الحساب مش موجود');
+    if (target.role === 'admin') throw new HttpError(403, 'حساب مسؤول النظام مبيتوقفش من هنا');
+    if (target.status === 'inactive' && active === false) return { id: target.id, status: 'inactive' };
+
+    await tx(async (q) => {
+        await q('update users set status = $2 where id = $1', [accountId, active ? 'active' : 'inactive']);
+        if (!active) await q('delete from sessions where user_id = $1', [accountId]);
+    });
+    await audit(user.id, active ? 'account_enable' : 'account_disable', { accountId, role: target.role });
+    return { id: target.id, status: active ? 'active' : 'inactive' };
+}
+
+/**
+ * First run only: the platform has no admin yet, so whoever sets it up creates the one admin
+ * account. Once an admin exists the database refuses a second one and this refuses to run.
+ */
+export async function setupFirstAdmin(input: { name?: string; email: string; password: string }) {
+    if (await adminExists()) throw new HttpError(409, 'فيه حساب مسؤول نظام بالفعل. سجّل دخولك بيه.');
+    const model = await modelWithCatalog();
+    const clean = cleanAccount(model, {
+        role: 'teacher', email: input.email, password: input.password,
+        name: String(input.name || '').trim() || 'مسؤول النظام',
+    });
+    const id = newId('u');
+    try {
+        await query(`insert into users (id, name, email, password_hash, role, status, must_change_password, created_at)
+                     values ($1,$2,$3,$4,'admin','active',false,$5)`,
+            [id, clean.name, clean.email, hashPassword(clean.password), new Date().toISOString()]);
+    } catch (error: any) {
+        if (error?.code === '23505') throw new HttpError(409, 'فيه حساب مسؤول نظام بالفعل. سجّل دخولك بيه.');
+        throw error;
+    }
+    await audit(id, 'admin_setup', { email: clean.email });
+    return { id, name: clean.name };
+}
+
+export async function loginAccount(email: string, password: string, role: 'student' | 'teacher' | 'admin') {
     const { rows } = await query<any>('select * from users where lower(email) = lower($1)', [email.trim()]);
     const user = rows[0];
     if (!user || user.role !== role || !verifyPassword(password, user.password_hash)) {
         throw new HttpError(401, 'البريد الإلكتروني أو كلمة المرور غير صحيحة');
     }
     if (user.role === 'student' && user.status === 'pending') {
-        throw new HttpError(403, 'حسابك بانتظار موافقة المعلم، لا يمكن الدخول الآن', 'pending', { status: 'pending' });
+        throw new HttpError(403, 'حسابك بانتظار موافقة مسؤول النظام، لا يمكن الدخول الآن', 'pending', { status: 'pending' });
     }
     if (user.role === 'student' && user.status === 'rejected') {
-        throw new HttpError(403, 'تم رفض طلب التسجيل، راجع معلم المقرر', 'rejected', { status: 'rejected' });
+        throw new HttpError(403, 'تم رفض طلب التسجيل، راجع مسؤول النظام', 'rejected', { status: 'rejected' });
+    }
+    if (user.status === 'inactive') {
+        throw new HttpError(403, 'حسابك موقوف. كلّم مسؤول النظام.', 'inactive', { status: 'inactive' });
     }
     await audit(user.id, 'login', { role });
     return { id: user.id as string, name: user.name as string };
@@ -479,12 +702,13 @@ async function requireTeacherCourse(teacherId: string, courseId: string) {
     if (!rows[0]) throw new HttpError(403, 'المقرر ده مش بتاعك');
 }
 
+// Adding and removing students belongs to «مسؤول النظام» alone. A teacher can no longer approve
+// a registration into the course, and can no longer delete a student.
 export async function decideEnrollment(user: SessionUser, enrollmentId: string, action: 'approve' | 'reject', reason: string) {
-    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    if (user.role !== 'admin') throw new HttpError(403, 'قرارات التسجيل بقت عند مسؤول النظام');
     const { rows } = await query<any>('select * from enrollments where id = $1', [enrollmentId]);
     const enrollment = rows[0];
     if (!enrollment) throw new HttpError(404, 'الطلب مش موجود');
-    await requireTeacherCourse(user.id, enrollment.course_id);
     if (enrollment.status !== 'pending') throw new HttpError(409, 'الطلب ده اتراجع فيه بالفعل');
 
     const status = action === 'approve' ? 'approved' : 'rejected';
@@ -498,12 +722,12 @@ export async function decideEnrollment(user: SessionUser, enrollmentId: string, 
 }
 
 export async function updateStudentNumber(user: SessionUser, studentId: string, studentNoRaw: string) {
-    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    // The number is account data: the admin types it when the account is created, and only the
+    // admin changes it. A teacher reads it.
+    if (user.role !== 'admin') throw new HttpError(403, 'تعديل بيانات الحساب بقى عند مسؤول النظام');
     const model = await modelWithCatalog();
     const student = model.users.find((item) => item.id === studentId);
     if (!student || student.role !== 'student') throw new HttpError(404, 'الطالب مش موجود');
-    const { rows } = await query<{ course_id: string }>('select course_id from enrollments where student_id = $1 limit 1', [studentId]);
-    if (rows[0]) await requireTeacherCourse(user.id, rows[0].course_id);
 
     const studentNo = String(studentNoRaw || '').trim();
     const savedNo = (student.studentNo || '').trim();
@@ -527,16 +751,11 @@ function temporaryPassword(): string {
 }
 
 export async function resetStudentPassword(user: SessionUser, studentId: string) {
-    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    if (user.role !== 'admin') throw new HttpError(403, 'كلمات المرور بتتغير من مسؤول النظام فقط');
     const target = (await query<{ id: string; name: string; role: string }>(
         'select id, name, role from users where id = $1', [studentId])).rows[0];
-    if (!target) throw new HttpError(404, 'الطالب مش موجود');
-    if (target.role !== 'student') throw new HttpError(403, 'كلمة مرور المعلم بتتغير من بياناتي، مش من هنا');
-
-    const enrolled = (await query<{ id: string }>(
-        `select e.id from enrollments e join courses c on c.id = e.course_id
-          where e.student_id = $1 and c.teacher_id = $2`, [studentId, user.id])).rows[0];
-    if (!enrolled) throw new HttpError(403, 'الطالب ده مش في مقررك');
+    if (!target) throw new HttpError(404, 'الحساب مش موجود');
+    if (target.role === 'admin') throw new HttpError(403, 'كلمة مرور مسؤول النظام بتتغير من بياناته، مش من هنا');
 
     const password = temporaryPassword();
     await tx(async (q) => {
@@ -551,16 +770,11 @@ export async function resetStudentPassword(user: SessionUser, studentId: string)
 }
 
 export async function deleteStudent(user: SessionUser, studentId: string) {
-    if (user.role !== 'teacher') throw new HttpError(403, 'ده إجراء للمعلم فقط');
+    if (user.role !== 'admin') throw new HttpError(403, 'حذف الطلاب بقى عند مسؤول النظام');
     const target = (await query<{ id: string; name: string; role: string }>(
         'select id, name, role from users where id = $1', [studentId])).rows[0];
     if (!target) throw new HttpError(404, 'الطالب مش موجود');
     if (target.role !== 'student') throw new HttpError(403, 'مينفعش تحذف حساب معلم');
-
-    const enrolled = (await query<{ id: string }>(
-        `select e.id from enrollments e join courses c on c.id = e.course_id
-          where e.student_id = $1 and c.teacher_id = $2`, [studentId, user.id])).rows[0];
-    if (!enrolled) throw new HttpError(403, 'الطالب ده مش في مقررك');
 
     // The student's enrollment, attempts, answers, overrides and sessions go with the account
     // through the foreign keys; the audit trail that named them is cleared so nothing dangles.

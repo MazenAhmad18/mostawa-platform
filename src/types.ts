@@ -1,5 +1,5 @@
-export type Role = 'student' | 'teacher';
-export type UserStatus = 'pending' | 'active' | 'rejected';
+export type Role = 'student' | 'teacher' | 'admin';
+export type UserStatus = 'pending' | 'active' | 'rejected' | 'inactive';
 export type EnrollmentStatus = 'pending' | 'approved' | 'rejected';
 
 export interface User {
@@ -129,6 +129,8 @@ export interface Announcement {
 
 export interface AppState {
     users: User[];
+    /** The courses on the platform: one per teacher, each holding its own quizzes and students. */
+    courses?: Course[];
     quizzes: Quiz[];
     questions: Question[];
     editingQuizId: string | null;

@@ -237,6 +237,8 @@ export function TopBar({ theme, onTheme, user, onLogout, pending }: {
     pending?: boolean;
 }) {
     const isTeacher = user?.role === 'teacher';
+    const isAdmin = user?.role === 'admin';
+    const homeHref = user ? (isAdmin ? '/admin' : isTeacher ? '/teacher' : '/student') : '/';
     if (pending) {
         return <header className="ms-topbar">
             <div className="ms-topbar__inner">
@@ -256,9 +258,9 @@ export function TopBar({ theme, onTheme, user, onLogout, pending }: {
     return <header className="ms-topbar">
         <div className="ms-topbar__inner">
             <Link
-                to={user ? (isTeacher ? '/teacher' : '/student') : '/'}
+                to={homeHref}
                 className="ms-brand"
-                aria-label={isTeacher ? 'الرئيسية — لوحة المعلم' : user ? 'الرئيسية — لوحة تقدمي' : 'الصفحة الرئيسية'}
+                aria-label={isAdmin ? 'الرئيسية — لوحة مسؤول النظام' : isTeacher ? 'الرئيسية — لوحة المعلم' : user ? 'الرئيسية — لوحة تقدمي' : 'الصفحة الرئيسية'}
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             >
                 <span className="ms-brand__mark"><Logo size={38} /></span>
@@ -267,12 +269,17 @@ export function TopBar({ theme, onTheme, user, onLogout, pending }: {
 
             <nav className="ms-nav" aria-label="التنقل الرئيسي">
                 {user ? <>
-                    <NavLink to={isTeacher ? '/teacher' : '/student'} end>{isTeacher ? 'الرئيسية' : 'لوحة تقدمي'}</NavLink>
-                    <NavLink to={isTeacher ? '/teacher/students' : '/student/quizzes'} end={!isTeacher}>{isTeacher ? 'طلابي' : 'الاختبارات'}</NavLink>
-                    {isTeacher ? null : <NavLink to="/student/attempts" end>محاولاتي</NavLink>}
-                    {isTeacher ? <NavLink to="/teacher/quizzes">الاختبارات</NavLink> : null}
-                    <NavLink to={isTeacher ? '/teacher/report' : '/student/report'} end>{isTeacher ? 'التقارير' : 'تقرير التقدم'}</NavLink>
-                    <NavLink to="/profile" end>بياناتي</NavLink>
+                    {isAdmin ? <>
+                        <NavLink to="/admin" end>الحسابات</NavLink>
+                        <NavLink to="/profile" end>بياناتي</NavLink>
+                    </> : <>
+                        <NavLink to={isTeacher ? '/teacher' : '/student'} end>{isTeacher ? 'الرئيسية' : 'لوحة تقدمي'}</NavLink>
+                        <NavLink to={isTeacher ? '/teacher/students' : '/student/quizzes'} end={!isTeacher}>{isTeacher ? 'طلابي' : 'الاختبارات'}</NavLink>
+                        {isTeacher ? null : <NavLink to="/student/attempts" end>محاولاتي</NavLink>}
+                        {isTeacher ? <NavLink to="/teacher/quizzes">الاختبارات</NavLink> : null}
+                        <NavLink to={isTeacher ? '/teacher/report' : '/student/report'} end>{isTeacher ? 'التقارير' : 'تقرير التقدم'}</NavLink>
+                        <NavLink to="/profile" end>بياناتي</NavLink>
+                    </>}
                 </> : <>
                     <NavLink to="/" end>الرئيسية</NavLink>
                     <Link to="/#ms-quizzes" onClick={(event: React.MouseEvent) => {
@@ -299,8 +306,7 @@ export function TopBar({ theme, onTheme, user, onLogout, pending }: {
                         <Icon name="logout" size={15} /> <span className="ms-logout__label">خروج</span>
                     </button>
                 </> : <>
-                    <Link to="/login" className="ms-btn ms-btn--outline ms-btn--sm">تسجيل الدخول</Link>
-                    <Link to="/register" className="ms-btn ms-btn--primary ms-btn--sm">إنشاء حساب</Link>
+                    <Link to="/login" className="ms-btn ms-btn--primary ms-btn--sm">تسجيل الدخول</Link>
                 </>}
             </div>
         </div>
