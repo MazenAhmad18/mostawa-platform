@@ -81,6 +81,16 @@ export function TeacherQuizEdit() {
         })) : [emptyQuestion('')]);
     }, [editing]);
 
+    // The form's defaults are computed on the first render, before the server data arrives, so a
+    // new quiz started on unit ١ — the unit every course already has — and the save came back as
+    // «الوحدة رقم ١ محجوزة». Once the state is in, move a fresh form to the next free unit.
+    const unitPinned = React.useRef(false);
+    React.useEffect(() => {
+        if (editing || !ready || unitPinned.current) return;
+        unitPinned.current = true;
+        setOrderNo(nextOrder);
+    }, [editing, ready, nextOrder]);
+
     const totalOptions = useMemo(() => draft.reduce((sum, question) => sum + question.options.length, 0), [draft]);
 
     if (!teacher || teacher.role !== 'teacher') {
