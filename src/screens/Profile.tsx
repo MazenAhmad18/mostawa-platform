@@ -72,10 +72,14 @@ export function Profile() {
             const taken = state.users.some((item) => item.id !== user.id && item.studentNo === studentNo);
             if (taken) return setNotice({ tone: 'bad', text: 'الرقم الجامعي مسجل لحساب تاني.' });
         }
-        await updateProfile(user.id, isTeacher
+        const saved = await updateProfile(user.id, isTeacher
             ? { name, phone, title: form.title.trim(), department: form.department.trim() }
             : isAdmin ? { name, phone }
             : { name, phone, studentNo: form.studentNo.trim(), group: form.group.trim() });
+        if (!saved) {
+            setNotice({ tone: 'bad', text: 'مفيش اتصال بالسيرفر — بياناتك ما اتحفظتش. جرّب تاني أول ما النت يرجع.' });
+            return;
+        }
         setNotice({ tone: 'ok', text: 'تم حفظ بياناتك، والاسم الجديد ظهر في الهيدر وكل الصفحات.' });
     };
 

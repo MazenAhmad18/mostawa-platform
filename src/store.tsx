@@ -34,12 +34,12 @@ export type Store = {
     updateStudentNumber: (studentId: string, studentNo: string) => Promise<void>;
     answer: (questionId: string, optionId: string) => Promise<{ ok: boolean; correct?: boolean }>;
     submitQuiz: () => Promise<Attempt | null>;
-    approve: (enrollmentId: string) => Promise<void>;
-    reject: (enrollmentId: string, reason: string) => Promise<void>;
+    approve: (enrollmentId: string) => Promise<boolean>;
+    reject: (enrollmentId: string, reason: string) => Promise<boolean>;
     selectStudent: (studentId: string) => void;
     setNotice: (notice: string | null) => void;
-    setPhoto: (userId: string, photo: string | null) => Promise<void>;
-    updateProfile: (userId: string, patch: Partial<Pick<User, 'name' | 'phone' | 'studentNo' | 'group' | 'title' | 'department'>>) => Promise<void>;
+    setPhoto: (userId: string, photo: string | null) => Promise<boolean>;
+    updateProfile: (userId: string, patch: Partial<Pick<User, 'name' | 'phone' | 'studentNo' | 'group' | 'title' | 'department'>>) => Promise<boolean>;
     changePassword: (userId: string, current: string, next: string) => Promise<{ ok: boolean; error?: string }>;
     saveQuiz: (quiz: Quiz, questions: Question[]) => Promise<{ ok: boolean; error?: string }>;
     deleteQuiz: (quizId: string) => Promise<void>;
@@ -252,8 +252,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
     }, [refresh]);
 
-    const decide = useCallback(async (enrollmentId: string, action: 'approve' | 'reject', reason?: string) => {
-        await run(() => call('/api/enrollments/decide', { enrollmentId, action, reason }));
+    const decide = useCallback(async (enrollmentId: string, action: 'approve' | 'reject', reason?: string): Promise<boolean> => {
+        // The screen tells the admin the request was decided, so it has to know whether the write
+        // actually reached the server.
+        return Boolean(await run(() => call('/api/enrollments/decide', { enrollmentId, action, reason })));
     }, [run]);
 
     const saveQuiz: Store['saveQuiz'] = useCallback(async (quiz, questions) => {
@@ -286,12 +288,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         },
         answer,
         submitQuiz,
-        approve: async (enrollmentId) => { await decide(enrollmentId, 'approve'); },
-        reject: async (enrollmentId, reason) => { await decide(enrollmentId, 'reject', reason); },
+        approve: async (enrollmentId) => await decide(enrollmentId, 'approve'),
+        reject: async (enrollmentId, reason) => await decide(enrollmentId, 'reject', reason),
         selectStudent: (studentId) => { setSelectedStudentId(studentId); writeSession('mostawa.student', studentId); },
         setNotice: setNoticeState,
-        setPhoto: async (userId, photo) => { await run(() => call('/api/me', { photo }, 'PATCH')); },
-        updateProfile: async (userId, patch) => { await run(() => call('/api/me', patch, 'PATCH')); },
+        setPhoto: async (userId, photo) => Boolean(await run(() => call('/api/me', { photo }, 'PATCH'))),
+        updateProfile: async (userId, patch) => Boolean(await run(() => call('/api/me', patch, 'PATCH'))),
         changePassword: async (userId, current, next) => {
             try {
                 await call('/api/auth/password', { current, next });

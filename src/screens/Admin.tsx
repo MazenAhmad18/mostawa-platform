@@ -144,8 +144,10 @@ export function Admin() {
                         </div>
                         <div className="ms-request__actions">
                             <button type="button" className="ms-btn ms-btn--primary ms-btn--sm" onClick={async () => {
-                                await approve(enrollment.id);
-                                setNotice({ tone: 'ok', text: `اتفعّل حساب ${student.name} ودخل المقرر.` });
+                                const done = await approve(enrollment.id);
+                                setNotice(done
+                                    ? { tone: 'ok', text: `اتفعّل حساب ${student.name} ودخل المقرر.` }
+                                    : { tone: 'bad', text: 'مفيش اتصال بالسيرفر — الطلب ما اتحفظش. جرّب تاني أول ما النت يرجع.' });
                             }}>
                                 <Icon name="check" size={15} /> موافقة
                             </button>
@@ -165,7 +167,11 @@ export function Admin() {
                             <div className="ms-reject__actions">
                                 <button type="button" className="ms-btn ms-btn--danger ms-btn--sm" onClick={async () => {
                                     if (!reason.trim()) return;
-                                    await reject(enrollment.id, reason.trim());
+                                    const done = await reject(enrollment.id, reason.trim());
+                                    if (!done) {
+                                        setNotice({ tone: 'bad', text: 'مفيش اتصال بالسيرفر — الرفض ما اتحفظش. جرّب تاني أول ما النت يرجع.' });
+                                        return;
+                                    }
                                     setRejecting(null);
                                     setReason('');
                                     setNotice({ tone: 'ok', text: `اترفض طلب ${student.name}.` });
