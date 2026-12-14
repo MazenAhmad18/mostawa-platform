@@ -3,7 +3,7 @@ import { query, tx } from './db';
 import { HttpError } from './http';
 import { hashPassword, verifyPassword, type SessionUser } from './auth';
 import { loadModel, type Model } from './model';
-import { allowedAttempts, quizState, syncCatalog, validateRegistration } from '@/src/logic';
+import { allowedAttempts, quizState, syncCatalog, toAr, validateRegistration } from '@/src/logic';
 import type { Question, Quiz } from '@/src/types';
 
 const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
@@ -827,17 +827,17 @@ export async function deleteTeacher(user: SessionUser, teacherId: string) {
 
     if (counts.students) {
         throw new HttpError(409,
-            `المعلم ده لسه عنده ${counts.students} طالب في مقرره. انقلهم لمعلم تاني أو احذفهم الأول، وبعدها ينفع تحذف حسابه.`,
+            `المعلم ده لسه عنده ${toAr(counts.students)} طالب في مقرره. انقلهم لمعلم تاني أو احذفهم الأول، وبعدها ينفع تحذف حسابه.`,
             'teacher_has_students', counts);
     }
     if (counts.pending) {
         throw new HttpError(409,
-            `فيه ${counts.pending} طلب التحاق لسه بانتظار القرار على مقرره. اقبله أو ارفضه الأول.`,
+            `فيه ${toAr(counts.pending)} طلب التحاق لسه بانتظار القرار على مقرره. اقبله أو ارفضه الأول.`,
             'teacher_has_requests', counts);
     }
     if (counts.attempts) {
         throw new HttpError(409,
-            `فيه ${counts.attempts} محاولة مسجّلة على اختبارات مقرره، وحذف المقرر هيشيلها. مينفعش نحذف نتائج طلبة.`,
+            `فيه ${toAr(counts.attempts)} محاولة مسجّلة على اختبارات مقرره، وحذف المقرر هيشيلها. مينفعش نحذف نتائج طلبة.`,
             'teacher_has_attempts', counts);
     }
 
