@@ -110,7 +110,7 @@ export function Admin() {
         <div className="ms-metrics ms-metrics--three">
             <Metric icon="user" label="المعلمون" value={toAr(teachers.length)} sub="حسابات المعلمين" />
             <Metric icon="users" label="الطلاب" value={toAr(students.length)} sub={`${toAr(students.filter((student) => student.status === 'active').length)} مُفعّل`} />
-            <Metric icon="clock" label="طلبات بانتظار القرار" value={toAr(pending.length)} sub="تسجيل طلاب جدد" />
+            <Metric icon="clock" label="طلبات بانتظار القرار" value={toAr(pending.length)} sub="طلبات من التسجيل الذاتي" />
         </div>
 
         {notice ? <div className={`ms-alert ms-alert--${notice.tone === 'ok' ? 'mint' : 'red'}`}>
@@ -122,7 +122,7 @@ export function Admin() {
             <div className="ms-card__head">
                 <div>
                     <h2 className="ms-h2">طلبات تسجيل بانتظار قرارك</h2>
-                    <div className="ms-muted ms-small">الطالب اللي سجّل بنفسه ما بيدخلش قبل موافقتك، والمعلم مش بيشوف الطلبات دي</div>
+                    <div className="ms-muted ms-small">طلبات وصلت قبل ما نقفل التسجيل الذاتي. ما بيدخلوش قبل موافقتك، والمعلم مش بيشوف الطلبات دي</div>
                 </div>
             </div>
             <div className="ms-requests">
