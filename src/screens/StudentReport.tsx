@@ -42,7 +42,7 @@ export function StudentReport() {
 
             <div className="ms-report__title">
                 <h1>تقرير تقدم الطالب</h1>
-                <Pill tone="mint" icon="file">{myCourse(state)?.name || 'المقرر'} — {state.users.find((u) => u.role === 'teacher')?.name}</Pill>
+                <Pill tone="mint" icon="file">{myCourse(state)?.name || 'المقرر'}{(() => { const teacher = state.users.find((u) => u.role === 'teacher')?.name || ''; return teacher && !(myCourse(state)?.name || '').includes(teacher) ? ` — ${teacher}` : ''; })()}</Pill>
             </div>
 
             <section className="ms-report__grid">
