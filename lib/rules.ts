@@ -247,6 +247,54 @@ export async function createAccount(user: SessionUser, input: AccountInput) {
     return { id, role: clean.role, name: clean.name, email: clean.email };
 }
 
+export type AccountEdit = {
+    accountId: string; name?: string; email?: string;
+    studentNo?: string; group?: string; title?: string; department?: string;
+};
+
+/**
+ * Correcting an account the admin already created: a name typed wrong, an email that should be the
+ * university one, a number or a group that changed. Same rules as creating it, so a fix can never
+ * put in something the create form would have refused.
+ */
+export async function updateAccount(user: SessionUser, input: AccountEdit) {
+    if (user.role !== 'admin') throw new HttpError(403, 'تعديل الحسابات لمسؤول النظام فقط');
+    const target = (await query<any>(
+        'select id, name, role, email, student_no, group_name, title, department from users where id = $1',
+        [input.accountId])).rows[0];
+    if (!target) throw new HttpError(404, 'الحساب مش موجود');
+    if (target.role === 'admin') throw new HttpError(403, 'بيانات حساب مسؤول النظام بتتعدل من صفحة بياناته');
+
+    const name = String(input.name ?? target.name).trim();
+    if (!name) throw invalid('name', 'الاسم مطلوب');
+    if (name.replace(/\s/g, '').length < 3) throw invalid('name', 'الاسم لازم يكون ٣ أحرف على الأقل');
+    if (!/^[\u0600-\u06FFa-zA-Z\s.\-']+$/.test(name)) throw invalid('name', 'الاسم حروف فقط بدون أرقام');
+
+    const email = String(input.email ?? target.email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid('email', 'صيغة البريد غير صحيحة');
+    const emailTaken = (await query('select id from users where lower(email) = $1 and id <> $2', [email, target.id])).rows[0];
+    if (emailTaken) throw invalid('email', 'البريد ده مسجل بالفعل');
+
+    let studentNo = target.student_no;
+    let group = target.group_name;
+    if (target.role === 'student') {
+        const raw = String(input.studentNo ?? target.student_no ?? '').trim();
+        // The university numbers already on the platform run from five to eight digits.
+        if (!/^[0-9]{5,8}$/.test(raw)) throw invalid('studentNo', 'الرقم الجامعي من ٥ إلى ٨ أرقام');
+        const taken = (await query('select id from users where student_no = $1 and id <> $2', [raw, target.id])).rows[0];
+        if (taken) throw invalid('studentNo', 'الرقم الجامعي مسجل لحساب تاني');
+        studentNo = raw;
+        group = String(input.group ?? target.group_name ?? '').trim() || null;
+    }
+    const title = target.role === 'teacher' ? (String(input.title ?? target.title ?? '').trim() || null) : target.title;
+    const department = target.role === 'teacher' ? (String(input.department ?? target.department ?? '').trim() || null) : target.department;
+
+    await query('update users set name = $2, email = $3, student_no = $4, group_name = $5, title = $6, department = $7 where id = $1',
+        [target.id, name, email, studentNo, group, title, department]);
+    await audit(user.id, 'account_update', { accountId: target.id, email });
+    return { id: target.id, name, email, studentNo, group };
+}
+
 /**
  * Switching an account off, or back on. A stopped account cannot sign in at all, and every
  * session it already had is cut so the change takes effect immediately.

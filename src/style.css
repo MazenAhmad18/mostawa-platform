@@ -486,6 +486,9 @@ input:-webkit-autofill:active {
     .ms-qfoot .ms-muted { order: 3; width: 100%; text-align: center; }
     .ms-map { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .ms-form-grid { grid-template-columns: 1fr; }
+    /* The save button sits under the last field: give it its own row and full width on a phone. */
+    .ms-admin-save__actions { margin-top: 18px; }
+    .ms-admin-save__actions .ms-btn { width: 100%; justify-content: center; }
     .ms-request { grid-template-columns: 42px 1fr; }
     .ms-request__actions { grid-column: 1 / -1; }
     .ms-report { padding: 16px; }
@@ -581,7 +584,7 @@ input:-webkit-autofill:active {
 .ms-admin-option input[type='text']:focus { outline: none; }
 .ms-admin-q__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .ms-admin-save { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-.ms-admin-save__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ms-admin-save__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--ms-line, rgba(148, 163, 184, .18)); }
 .ms-field--wide { width: 100%; }
 @media (max-width: 700px) {
     .ms-admin-row { align-items: stretch; }
@@ -876,3 +879,7 @@ input:-webkit-autofill:active {
 .ms-crop__error { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 
 /* The class report matrix names each quiz the way the exports do; keep the label on one line. */
+
+/* The sign-up line under the login card: a sentence and a button, stacked on a phone. */
+.ms-auth__foot--signup { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ms-auth__foot--signup .ms-btn { white-space: nowrap; }
