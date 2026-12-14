@@ -91,6 +91,9 @@ export async function GET() {
             },
         });
     } catch (error) {
+        // A signed-out or non-teacher request is a 401/403, not a broken export: hand the error to
+        // the shared handler so the status and the Arabic message reach the caller.
+        if (error instanceof HttpError) return fail(error);
         console.error('[class-pdf]', error);
         const message = error instanceof Error ? error.message : String(error);
         return new Response(JSON.stringify({ error: 'PDF export failed', detail: message }), {
