@@ -192,7 +192,7 @@ function cleanAccount(model: Model, input: AccountInput) {
 
     const studentNo = String(input.studentNo || '').trim();
     if (role === 'student') {
-        if (!/^[0-9]{5,6}$/.test(studentNo)) throw invalid('studentNo', 'الرقم الجامعي لازم يكون من ٥ إلى ٦ أرقام');
+        if (!/^[0-9]{5,8}$/.test(studentNo)) throw invalid('studentNo', 'الرقم الجامعي لازم يكون من ٥ إلى ٨ أرقام');
         if (model.users.some((item) => (item.studentNo || '').trim() === studentNo)) throw invalid('studentNo', 'الرقم الجامعي مسجل لحساب تاني');
     }
 
@@ -415,7 +415,7 @@ export async function updateProfile(userId: string, patch: Record<string, unknow
     if (typeof patch.studentNo === 'string' && user.role === 'student') {
         const studentNo = patch.studentNo.trim();
         const savedNo = (user.studentNo || '').trim();
-        if (studentNo !== savedNo && !/^[0-9]{5,6}$/.test(studentNo)) throw new HttpError(400, 'الرقم الجامعي لازم يكون من ٥ إلى ٦ أرقام');
+        if (studentNo !== savedNo && !/^[0-9]{5,8}$/.test(studentNo)) throw new HttpError(400, 'الرقم الجامعي لازم يكون من ٥ إلى ٨ أرقام');
         const taken = model.users.some((item) => item.id !== userId && item.studentNo === studentNo);
         if (taken) throw new HttpError(409, 'الرقم الجامعي مسجل لحساب تاني');
         push('student_no', studentNo);
@@ -796,7 +796,7 @@ export async function updateStudentNumber(user: SessionUser, studentId: string, 
     const studentNo = String(studentNoRaw || '').trim();
     const savedNo = (student.studentNo || '').trim();
     if (studentNo === savedNo) return { studentNo: savedNo, changed: false };
-    if (!/^[0-9]{5,6}$/.test(studentNo)) throw new HttpError(400, 'الرقم الجامعي لازم يكون من ٥ إلى ٦ أرقام');
+    if (!/^[0-9]{5,8}$/.test(studentNo)) throw new HttpError(400, 'الرقم الجامعي لازم يكون من ٥ إلى ٨ أرقام');
     const taken = model.users.some((item) => item.id !== studentId && item.studentNo === studentNo);
     if (taken) throw new HttpError(409, 'الرقم الجامعي مسجل لحساب تاني');
     await query('update users set student_no = $2 where id = $1', [studentId, studentNo]);

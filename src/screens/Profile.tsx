@@ -68,7 +68,7 @@ export function Profile() {
             const studentNo = form.studentNo.trim();
             if (!studentNo) return setNotice({ tone: 'bad', text: 'الرقم الجامعي مطلوب.' });
             const savedNo = (user.studentNo || '').trim();
-            if (studentNo !== savedNo && !/^[0-9]{5,6}$/.test(studentNo)) return setNotice({ tone: 'bad', text: 'الرقم الجامعي لازم يكون من ٥ إلى ٦ أرقام.' });
+            if (studentNo !== savedNo && !/^[0-9]{5,8}$/.test(studentNo)) return setNotice({ tone: 'bad', text: 'الرقم الجامعي لازم يكون من ٥ إلى ٨ أرقام.' });
             const taken = state.users.some((item) => item.id !== user.id && item.studentNo === studentNo);
             if (taken) return setNotice({ tone: 'bad', text: 'الرقم الجامعي مسجل لحساب تاني.' });
         }

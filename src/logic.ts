@@ -354,7 +354,7 @@ export function validateRegistration(state: AppState, input: {
     if (input.confirm !== input.password) errors.confirm = 'كلمتا المرور غير متطابقتين';
     const studentNo = input.studentNo.trim();
     if (!studentNo) errors.studentNo = 'الرقم الجامعي مطلوب';
-    else if (!/^[0-9]{5,6}$/.test(studentNo)) errors.studentNo = 'الرقم الجامعي لازم يكون من ٥ إلى ٦ أرقام';
+    else if (!/^[0-9]{5,8}$/.test(studentNo)) errors.studentNo = 'الرقم الجامعي لازم يكون من ٥ إلى ٨ أرقام';
     else if (state.users.some((user) => user.studentNo === studentNo)) errors.studentNo = 'الرقم الجامعي مسجل بالفعل';
     if (input.phone && !/^[0-9]{10,15}$/.test(input.phone.trim())) errors.phone = 'أرقام فقط، ١٠ أرقام على الأقل';
     if (!input.terms) errors.terms = 'يجب الموافقة على سياسة الاستخدام';
