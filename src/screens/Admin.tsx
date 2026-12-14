@@ -17,7 +17,7 @@ const emptyDraft: AccountDraft = {
 const roleLabel = (role: string) => role === 'admin' ? 'مسؤول النظام' : role === 'teacher' ? 'معلم' : 'طالب';
 
 export function Admin() {
-    const { state, createAccount, deleteStudent, resetStudentPassword, setAccountActive, moveStudent, approve, reject, ready } = useStore();
+    const { state, createAccount, deleteStudent, deleteTeacher, resetStudentPassword, setAccountActive, moveStudent, approve, reject, ready } = useStore();
     const [notice, setNotice] = useState<Notice>(null);
     const [draft, setDraft] = useState<AccountDraft>(emptyDraft);
     const [draftErrors, setDraftErrors] = useState<Record<string, string>>({});
@@ -328,12 +328,18 @@ export function Admin() {
                                         <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs" onClick={() => setTemp(null)}>تم</button>
                                     </span>
                                     : confirming === account.id ? <span className="ms-confirm-row">
-                                        <span className="ms-muted ms-small">حذف {account.name}؟ هيخرج من المقرر وتتشال محاولاته ونتايجه نهائياً.</span>
+                                        <span className="ms-muted ms-small">{account.role === 'teacher'
+                                            ? `حذف حساب المعلم ${account.name}؟ مقرره واختباراته ودروسه هيتشالوا معاه، ومش هينفع لو لسه عنده طلاب.`
+                                            : `حذف ${account.name}؟ هيخرج من المقرر وتتشال محاولاته ونتايجه نهائياً.`}</span>
                                         <button type="button" className="ms-btn ms-btn--danger ms-btn--xs" onClick={async () => {
-                                            const result = await deleteStudent(account.id);
+                                            const result = account.role === 'teacher'
+                                                ? await deleteTeacher(account.id)
+                                                : await deleteStudent(account.id);
                                             setConfirming(null);
                                             setNotice(result.ok
-                                                ? { tone: 'ok', text: `اتحذف ${account.name} وكل سجلاته.` }
+                                                ? { tone: 'ok', text: account.role === 'teacher'
+                                                    ? `اتحذف حساب المعلم ${account.name} ومقرره.`
+                                                    : `اتحذف ${account.name} وكل سجلاته.` }
                                                 : { tone: 'bad', text: result.error || 'مش قادرين نحذف الحساب.' });
                                         }}>تأكيد الحذف</button>
                                         <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs" onClick={() => setConfirming(null)}>إلغاء</button>
@@ -374,7 +380,7 @@ export function Admin() {
                                             onClick={() => { setNotice(null); setTemp(null); setMoving(account.id); setMoveTo(''); }}>
                                             <Icon name="users" size={14} /> نقل
                                         </button> : null}
-                                        {account.role === 'student' ? <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs"
+                                        {account.role === 'student' || account.role === 'teacher' ? <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs"
                                             aria-label={`حذف ${account.name}`} title={`حذف ${account.name}`}
                                             onClick={() => { setNotice(null); setTemp(null); setConfirming(account.id); }}>
                                             <Icon name="trash" size={14} /> حذف

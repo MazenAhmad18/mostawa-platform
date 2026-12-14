@@ -802,6 +802,56 @@ export async function deleteStudent(user: SessionUser, studentId: string) {
     return { id: target.id, name: target.name };
 }
 
+/**
+ * Deleting a teacher account. His course goes with him (quizzes, lessons, enrollments and
+ * announcements all cascade from the course row), so the delete is refused while anybody is
+ * still attached to that course: a student in his class, a request waiting for a decision, or a
+ * graded attempt that would take a student's history with it.
+ */
+export async function deleteTeacher(user: SessionUser, teacherId: string) {
+    if (user.role !== 'admin') throw new HttpError(403, 'حذف المعلمين لمسؤول النظام فقط');
+    const target = (await query<{ id: string; name: string; role: string }>(
+        'select id, name, role from users where id = $1', [teacherId])).rows[0];
+    if (!target) throw new HttpError(404, 'المعلم مش موجود');
+    if (target.role !== 'teacher') throw new HttpError(403, 'الحساب ده مش حساب معلم');
+
+    const counts = (await query<{ students: number; pending: number; attempts: number }>(`
+        select
+          (select count(*)::int from enrollments e join courses c on c.id = e.course_id
+            where c.teacher_id = $1 and e.status = 'approved') as students,
+          (select count(*)::int from enrollments e join courses c on c.id = e.course_id
+            where c.teacher_id = $1 and e.status = 'pending') as pending,
+          (select count(*)::int from attempts a join quizzes q on q.id = a.quiz_id
+             join courses c on c.id = q.course_id where c.teacher_id = $1) as attempts`,
+        [teacherId])).rows[0];
+
+    if (counts.students) {
+        throw new HttpError(409,
+            `المعلم ده لسه عنده ${counts.students} طالب في مقرره. انقلهم لمعلم تاني أو احذفهم الأول، وبعدها ينفع تحذف حسابه.`,
+            'teacher_has_students', counts);
+    }
+    if (counts.pending) {
+        throw new HttpError(409,
+            `فيه ${counts.pending} طلب التحاق لسه بانتظار القرار على مقرره. اقبله أو ارفضه الأول.`,
+            'teacher_has_requests', counts);
+    }
+    if (counts.attempts) {
+        throw new HttpError(409,
+            `فيه ${counts.attempts} محاولة مسجّلة على اختبارات مقرره، وحذف المقرر هيشيلها. مينفعش نحذف نتائج طلبة.`,
+            'teacher_has_attempts', counts);
+    }
+
+    await tx(async (q) => {
+        await q('delete from audit_log where actor_id = $1', [teacherId]);
+        // Courses first: users.teacher_id is on delete restrict, and everything hanging off the
+        // course (quizzes, lessons, enrollments, announcements) goes with it.
+        await q('delete from courses where teacher_id = $1', [teacherId]);
+        await q('delete from users where id = $1', [teacherId]);
+    });
+    await audit(user.id, 'teacher_delete', { teacherId, name: target.name });
+    return { id: target.id, name: target.name };
+}
+
 /* -------------------------------- quizzes ------------------------------- */
 
 export type QuizInput = Quiz & { id: string };

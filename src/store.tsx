@@ -44,6 +44,8 @@ export type Store = {
     saveQuiz: (quiz: Quiz, questions: Question[]) => Promise<{ ok: boolean; error?: string }>;
     deleteQuiz: (quizId: string) => Promise<void>;
     deleteStudent: (studentId: string) => Promise<{ ok: boolean; error?: string }>;
+    /** مسؤول النظام: deletes a teacher account, refused while his course still has students. */
+    deleteTeacher: (teacherId: string) => Promise<{ ok: boolean; error?: string }>;
     /** مسؤول النظام: creates the teacher and student accounts. */
     createAccount: (input: AccountDraft) => Promise<{ ok: boolean; error?: string; errors?: Record<string, string> }>;
     /** First run only: creates the one admin account when none exists yet. */
@@ -322,6 +324,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 return { ok: true };
             } catch (failure) {
                 setError((failure as Error).message);
+                return { ok: false, error: (failure as Error).message };
+            }
+        },
+        deleteTeacher: async (teacherId) => {
+            try {
+                await call('/api/admin/teachers/delete', { teacherId });
+                await refresh();
+                return { ok: true };
+            } catch (failure) {
                 return { ok: false, error: (failure as Error).message };
             }
         },
