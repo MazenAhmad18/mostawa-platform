@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { Loading } from '../../components/loading';
 import {
     allowedAttempts, bestScore, latestAttempt, orderedQuizzes, passedCount, pct, questionCount, quizQuestions, quizState, studentAttempts, toAr,
+    myCourse,
 } from '../logic';
 import { Icon, Pill, SectionHead } from '../ui';
 
@@ -58,7 +59,7 @@ export function Quizzes() {
 
     return <div className="ms-page">
         <SectionHead
-            eyebrow="مقرر تحليل وتصميم نظم المعلومات · الاختبارات"
+            eyebrow={`${myCourse(state)?.name || 'المقرر'} · الاختبارات`}
             title="اختبارات المقرر"
             aside={<Pill tone="mint" icon="check">{toAr(passed)} من {toAr(quizzes.length)} مجتازة</Pill>}
         />

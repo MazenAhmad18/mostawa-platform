@@ -5,6 +5,7 @@ import { Loading } from '../../components/loading';
 import {
     attemptWeakPoints, averageScore, bestScore, formatDate, lessonById, orderedQuizzes, passedCount, pct,
     progressPercent, quizQuestions, studentAttempts, studentWeakPoints, toAr,
+    myCourse,
 } from '../logic';
 import { Bar, Icon, Logo, Pill } from '../ui';
 
@@ -41,7 +42,7 @@ export function StudentReport() {
 
             <div className="ms-report__title">
                 <h1>تقرير تقدم الطالب</h1>
-                <Pill tone="mint" icon="file">مقرر تحليل وتصميم نظم المعلومات — {state.users.find((u) => u.role === 'teacher')?.name}</Pill>
+                <Pill tone="mint" icon="file">{myCourse(state)?.name || 'المقرر'} — {state.users.find((u) => u.role === 'teacher')?.name}</Pill>
             </div>
 
             <section className="ms-report__grid">
@@ -49,7 +50,7 @@ export function StudentReport() {
                     <div><span>اسم الطالب</span><b>{student.name}</b></div>
                     <div><span>الرقم الجامعي</span><b dir="ltr">{student.studentNo}</b></div>
                     <div><span>البريد الإلكتروني</span><b dir="ltr">{student.email}</b></div>
-                    <div><span>المقرر والمجموعة</span><b>تحليل وتصميم نظم المعلومات</b></div>
+                    <div><span>المقرر والمجموعة</span><b>{myCourse(state)?.name || 'المقرر'}</b></div>
                 </div>
                 <div className="ms-report__kpis">
                     <div><span>نسبة التقدم</span><b>{pct(progressPercent(state, student.id))}</b><Bar value={progressPercent(state, student.id)} /></div>

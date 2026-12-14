@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
-import { allowedAttempts, formatClock, quizById, quizQuestions, toAr } from '../logic';
+import { allowedAttempts, formatClock, myCourse, quizById, quizQuestions, toAr } from '../logic';
 import { Icon } from '../ui';
 import { Feedback } from './Feedback';
 
@@ -72,7 +72,7 @@ export function QuizRun() {
     return <div className="ms-page">
         <div className="ms-quizhead">
             <div>
-                <div className="ms-eyebrow">مقرر تحليل وتصميم نظم المعلومات · الوحدة {toAr(quiz.orderNo)}</div>
+                <div className="ms-eyebrow">{myCourse(state)?.name || 'المقرر'} · الوحدة {toAr(quiz.orderNo)}</div>
                 <h1 className="ms-h1">{quiz.title}</h1>
             </div>
             <div className="ms-quizhead__pills">

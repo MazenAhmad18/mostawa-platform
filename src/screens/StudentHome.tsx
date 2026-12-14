@@ -5,6 +5,7 @@ import { Loading } from '../../components/loading';
 import {
     allowedAttempts, averageScore, bestScore, currentUnit, latestAttempt, lessonById, orderedQuizzes, passedCount, pct, questionCount,
     progressPercent, quizQuestions, quizState, studentAttempts, studentWeakPoints, toAr,
+    myCourse,
 } from '../logic';
 import { Bar, Icon, Metric, Pill, SectionHead } from '../ui';
 import { StudentAnnouncements } from './Announcements';
@@ -34,7 +35,7 @@ export function StudentHome() {
 
     return <div className="ms-page">
         <SectionHead
-            eyebrow="مقرر تحليل وتصميم نظم المعلومات · الوحدة الحالية"
+            eyebrow={`${myCourse(state)?.name || 'المقرر'} · الوحدة الحالية`}
             title={`أهلاً ${student.name.split(' ')[0]}، كمل من حيث ما وقفت`}
             aside={<Pill tone="good" icon="check">حسابك مُفعّل</Pill>}
         />

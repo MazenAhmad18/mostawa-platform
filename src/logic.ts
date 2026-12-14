@@ -1,5 +1,5 @@
 import { lessons, questions as seedQuestions, quizzes as seedQuizzes } from './data';
-import type { AppState, Attempt, Enrollment, Lesson, Question, Quiz, User } from './types';
+import type { AppState, Attempt, Course, Enrollment, Lesson, Question, Quiz, User } from './types';
 
 // The catalogue lives in the app store (the teacher can create and edit quizzes), so the
 // lookup helpers read it from a registry the store keeps in sync instead of the seed data.
@@ -310,6 +310,21 @@ export function classAverageOfAverages(state: AppState): number | null {
         .filter((value): value is number => value !== null);
     if (!averages.length) return null;
     return Math.round(averages.reduce((sum, value) => sum + value, 0) / averages.length);
+}
+
+/**
+ * The course the signed-in person belongs to: the course a student was approved into, or the one
+ * a teacher owns. Screens used to print the first course's name, which was right while the
+ * platform had a single course and wrong the moment a second teacher existed.
+ */
+export function myCourse(state: AppState): Course | undefined {
+    const courses = state.courses || [];
+    const userId = state.sessionUserId;
+    if (!userId) return courses[0];
+    const user = state.users.find((item) => item.id === userId);
+    if (user?.role === 'teacher') return courses.find((course) => course.teacherId === userId) || courses[0];
+    const enrollment = state.enrollments.find((item) => item.studentId === userId && item.status === 'approved');
+    return courses.find((course) => course.id === enrollment?.courseId) || courses[0];
 }
 
 export function enrollmentOf(state: AppState, studentId: string): Enrollment | undefined {
