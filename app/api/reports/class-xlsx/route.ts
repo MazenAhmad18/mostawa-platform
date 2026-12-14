@@ -1,6 +1,6 @@
 import { currentUser } from '@/lib/auth';
 import { fail, HttpError } from '@/lib/http';
-import { loadModel } from '@/lib/model';
+import { loadModel, teacherSnapshot } from '@/lib/model';
 import { approvedStudents, averageScore, bestScore, orderedQuizzes, passedCount, studentVerdict, syncCatalog, toAr } from '@/src/logic';
 import { buildXlsx } from '@/lib/xlsx';
 
@@ -13,7 +13,8 @@ export async function GET() {
         if (!user) throw new HttpError(401, 'لازم تسجّل دخول الأول');
         if (user.role !== 'teacher') throw new HttpError(403, 'التصدير للمعلم فقط');
 
-        const model = await loadModel();
+        // Same class the teacher sees on screen: his own course, not every course in the platform.
+        const model = teacherSnapshot(await loadModel(), user.id);
         syncCatalog(model.quizzes, model.questions);
         const students = approvedStudents(model).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
         const quizzes = orderedQuizzes();
@@ -23,7 +24,7 @@ export async function GET() {
 
         const rows: (string | number | null)[][] = [
             ['تقرير أداء الفصل — منصة مستوى'],
-            [`مقرر ${(model as any).courses?.[0]?.name || 'المقرر'} · ${toAr(students.length)} طالباً · ${toAr(quizzes.length)} اختبارات`],
+            [`مقرر ${((model as any).courses || []).find((item: any) => item.teacherId === user.id)?.name || 'المقرر'} · ${toAr(students.length)} طالباً · ${toAr(quizzes.length)} اختبارات`],
             [],
             header,
         ];

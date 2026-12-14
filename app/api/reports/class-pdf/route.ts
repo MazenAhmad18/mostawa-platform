@@ -1,6 +1,6 @@
 import { currentUser } from '@/lib/auth';
 import { fail, HttpError } from '@/lib/http';
-import { loadModel } from '@/lib/model';
+import { loadModel, teacherSnapshot } from '@/lib/model';
 import { buildClassReportPdf } from '@/lib/pdf';
 import {
     approvedStudents, averageScore, bestScore, orderedQuizzes, passedCount, studentVerdict, syncCatalog, toAr,
@@ -17,7 +17,9 @@ export async function GET() {
         if (!user) throw new HttpError(401, 'لازم تسجّل دخول الأول');
         if (user.role !== 'teacher') throw new HttpError(403, 'التصدير للمعلم فقط');
 
-        const model = await loadModel();
+        // The export must be the same class the teacher sees on screen: his own course only. The
+        // full model carries every course, so it is narrowed to the teacher's snapshot first.
+        const model = teacherSnapshot(await loadModel(), user.id);
         syncCatalog(model.quizzes, model.questions);
         const students = approvedStudents(model).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
         const quizzes = orderedQuizzes();
@@ -45,7 +47,7 @@ export async function GET() {
             return row;
         });
 
-        const course = (model as any).courses?.[0];
+        const course = ((model as any).courses || []).find((item: any) => item.teacherId === user.id);
         const today = new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
         const averageOfClass = students.length
             ? Math.round(students.reduce((sum, student) => sum + (averageScore(model, student.id) ?? 0), 0) / students.length)
