@@ -17,6 +17,22 @@ async function modelWithCatalog(): Promise<Model> {
     return model;
 }
 
+/**
+ * The catalogue the student's rules run against: only the quizzes of the courses he was approved
+ * into. The unit-order gate is an order inside one course, so a catalogue built from every course
+ * on the platform locks a student in a second course behind another course's unit ١, and lets a
+ * quiz he never enrolled in be started by its id. The rows stay the full model: grading and the
+ * offline package need the server's answer key.
+ */
+async function studentModel(userId: string): Promise<Model> {
+    const model = await loadModel();
+    const mine = new Set(model.enrollments
+        .filter((enrollment) => enrollment.studentId === userId && enrollment.status === 'approved')
+        .map((enrollment) => enrollment.courseId));
+    syncCatalog(model.quizzes.filter((quiz) => mine.has(quiz.courseId)), model.questions);
+    return model;
+}
+
 async function audit(actorId: string | null, action: string, detail: Record<string, unknown>) {
     try {
         await query('insert into audit_log (id, actor_id, action, detail) values ($1,$2,$3,$4)',
@@ -389,7 +405,7 @@ async function openAttempt(user: SessionUser, quizId: string, restart: boolean, 
     if (user.role !== 'student') throw new HttpError(403, 'ده إجراء للطلاب فقط');
     if (user.status !== 'active') throw new HttpError(403, 'حسابك مش مُفعّل لسه');
 
-    const model = await modelWithCatalog();
+    const model = await studentModel(user.id);
     const enrolled = model.enrollments.some((enrollment) => enrollment.studentId === user.id && enrollment.status === 'approved');
     if (!enrolled) throw new HttpError(403, 'مش مسجّل في المقرر');
 
@@ -500,7 +516,7 @@ export async function downloadOfflineQuiz(user: SessionUser, quizId: string, dev
     const opened = await openAttempt(user, quizId, false, deviceId);
     if (!opened.token || !opened.deadlineAt) throw new HttpError(409, 'مش قادرين نجهز نسخة أوفلاين للمحاولة دي');
 
-    const model = await modelWithCatalog();
+    const model = await studentModel(user.id);
     const quiz = model.quizzes.find((item) => item.id === quizId)!;
     const questions = model.questions
         .filter((question) => question.quizId === quizId)
@@ -551,7 +567,7 @@ export async function syncOfflineAttempt(
         };
     }
 
-    const model = await modelWithCatalog();
+    const model = await studentModel(user.id);
     const quiz = model.quizzes.find((item) => item.id === attempt.quiz_id);
     if (!quiz) throw new HttpError(404, 'الاختبار مش موجود');
     const questions = model.questions.filter((question) => question.quizId === quiz.id);
@@ -649,7 +665,7 @@ export async function finalizeAttempt(attemptId: string, auto: boolean) {
 
 export async function answerQuestion(user: SessionUser, questionId: string, optionId: string) {
     if (user.role !== 'student') throw new HttpError(403, 'ده إجراء للطلاب فقط');
-    const model = await modelWithCatalog();
+    const model = await studentModel(user.id);
     const attempt = model.attempts.find((item) => item.studentId === user.id && item.status === 'in_progress');
     if (!attempt) throw new HttpError(409, 'مفيش محاولة جارية');
     const quiz = model.quizzes.find((item) => item.id === attempt.quizId);
