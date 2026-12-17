@@ -11,6 +11,7 @@ export function QuizRun() {
     const [index, setIndex] = useState(0);
     const [confirming, setConfirming] = useState(false);
     const [pending, setPending] = useState<string | null>(null);
+    const [restartError, setRestartError] = useState<string | null>(null);
     const [tick, setTick] = useState(0);
 
     // A fresh attempt must always open on the first question: reset the local position whenever the attempt changes.
@@ -189,7 +190,17 @@ export function QuizRun() {
                     <div className="ms-warn"><Icon name="clock" size={14} /> عند انتهاء الوقت يتم تسليم إجاباتك تلقائياً.</div>
                     <button type="button" className="ms-btn ms-btn--primary ms-btn--block" onClick={() => setConfirming(true)}>تسليم الاختبار</button>
                 </>}
-                <button type="button" className="ms-linkish ms-linkish--block" onClick={() => startQuiz(quiz.id)}>إعادة بدء المحاولة من الأول</button>
+                <button type="button" className="ms-linkish ms-linkish--block" onClick={async () => {
+                    // The server only drops the open attempt and opens a new one when it is asked to
+                    // restart; without the flag it handed the same attempt (and the same answers) back.
+                    setRestartError(null);
+                    const started = await startQuiz(quiz.id, { restart: true });
+                    if (!started) setRestartError('مش قادرين نبدأ المحاولة من الأول دلوقتي. لو المحاولات خلصت أو وقت الاختبار قفل، كلّم المعلم.');
+                }}>إعادة بدء المحاولة من الأول</button>
+                {restartError ? <div className="ms-alert ms-alert--red" style={{ marginTop: 10 }}>
+                    <Icon name="alert" size={15} />
+                    <span>{restartError}</span>
+                </div> : null}
             </aside>
         </div>
     </div>;
