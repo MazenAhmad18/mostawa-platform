@@ -5,7 +5,11 @@ import { useStore } from '../store';
 import { Loading } from '../../components/loading';
 import { Icon, Logo, PasswordInput } from '../ui';
 
-type LoginRole = 'student' | 'teacher' | 'admin';
+type LoginRole = 'student' | 'teacher' | 'admin' | 'staff';
+
+function homeFor(role?: string) {
+    return role === 'teacher' ? '/teacher' : role === 'admin' ? '/admin' : role === 'staff' ? '/performance' : '/student';
+}
 
 export function Login() {
     const { state, login, ready } = useStore();
@@ -23,7 +27,7 @@ export function Login() {
             <div className="ms-card ms-card--center">
                 <h2 className="ms-h2">أنت مسجّل الدخول بالفعل</h2>
                 <p className="ms-muted">الحساب: {user?.name}</p>
-                <Link to={user?.role === 'teacher' ? '/teacher' : user?.role === 'admin' ? '/admin' : '/student'} className="ms-btn ms-btn--primary">الدخول إلى اللوحة</Link>
+                <Link to={homeFor(user?.role)} className="ms-btn ms-btn--primary">الدخول إلى اللوحة</Link>
             </div>
         </div>;
     }
@@ -39,7 +43,7 @@ export function Login() {
         }
         // Straight into the dashboard: making someone press a second button after signing in
         // reads as a stuck screen.
-        router.replace(role === 'teacher' ? '/teacher' : role === 'admin' ? '/admin' : '/student');
+        router.replace(role === 'teacher' ? '/teacher' : role === 'admin' ? '/admin' : role === 'staff' ? '/performance' : '/student');
     };
 
     return <div className="ms-page ms-page--auth">
@@ -57,6 +61,7 @@ export function Login() {
                     <button type="button" role="tab" aria-selected={role === 'student'} className={role === 'student' ? 'is-active' : ''} onClick={() => setRole('student')}>طالب</button>
                     <button type="button" role="tab" aria-selected={role === 'teacher'} className={role === 'teacher' ? 'is-active' : ''} onClick={() => setRole('teacher')}>معلم</button>
                     <button type="button" role="tab" aria-selected={role === 'admin'} className={role === 'admin' ? 'is-active' : ''} onClick={() => setRole('admin')}>مسؤول النظام</button>
+                    <button type="button" role="tab" aria-selected={role === 'staff'} className={role === 'staff' ? 'is-active' : ''} onClick={() => setRole('staff')}>الإدارة</button>
                 </div>
 
                 <label className="ms-field">
@@ -92,6 +97,10 @@ export function Login() {
                     <span>الحسابات بتتعمل عن طريق مسؤول النظام. لو معندكش حساب، كلّم مسؤول النظام يعملك واحد.</span>
                 </div>
                 <div className="ms-auth__foot">حساب الطالب والمعلم ومسؤول النظام بيعملهم مسؤول النظام نفسه.</div>
+                {role === 'staff' ? <div className="ms-note">
+                    <Icon name="alert" size={15} />
+                    <span>دخول الإدارة للمتابعة بس: بيشوف مستوى السنين والمقررات والطلاب، ومش بيعمل حسابات ولا بيعدّل درجات. الحساب بيعمله مسؤول النظام.</span>
+                </div> : null}
             </div>
             <div className="ms-auth__side">
                 <div className="ms-eyebrow">مفتاح الدخول</div>

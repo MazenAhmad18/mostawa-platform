@@ -25,7 +25,7 @@ export type Store = {
     error: string | null;
     /** When the data on screen was taken from the server, if it is a cached copy shown offline. */
     dataAsOf: string | null;
-    login: (email: string, password: string, role: 'student' | 'teacher' | 'admin') => Promise<LoginResult>;
+    login: (email: string, password: string, role: 'student' | 'teacher' | 'admin' | 'staff') => Promise<LoginResult>;
     logout: () => Promise<void>;
     setTheme: (theme: 'dark' | 'light') => void;
     startQuiz: (quizId: string, options?: { restart?: boolean }) => Promise<boolean>;

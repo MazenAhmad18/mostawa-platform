@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { currentUser } from '@/lib/auth';
-import { loadModel, adminSnapshot, publicSnapshot, studentSnapshot, teacherSnapshot } from '@/lib/model';
+import { loadModel, adminSnapshot, publicSnapshot, staffSnapshot, studentSnapshot, teacherSnapshot } from '@/lib/model';
 import { fail } from '@/lib/http';
 import { markAnnouncementsRead } from '@/lib/announcements';
 
@@ -15,6 +15,8 @@ export async function GET() {
             ? publicSnapshot(model)
             : user.role === 'admin'
                 ? adminSnapshot(model, user.id)
+                : user.role === 'staff'
+                    ? staffSnapshot(model, user.id)
                 : user.role === 'teacher'
                     ? teacherSnapshot(model, user.id)
                     : studentSnapshot(model, user.id);

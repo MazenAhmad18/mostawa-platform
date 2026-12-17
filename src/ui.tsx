@@ -238,7 +238,8 @@ export function TopBar({ theme, onTheme, user, onLogout, pending }: {
 }) {
     const isTeacher = user?.role === 'teacher';
     const isAdmin = user?.role === 'admin';
-    const homeHref = user ? (isAdmin ? '/admin' : isTeacher ? '/teacher' : '/student') : '/';
+    const isStaff = user?.role === 'staff';
+    const homeHref = user ? (isAdmin ? '/admin' : isStaff ? '/performance' : isTeacher ? '/teacher' : '/student') : '/';
     if (pending) {
         return <header className="ms-topbar">
             <div className="ms-topbar__inner">
@@ -260,7 +261,7 @@ export function TopBar({ theme, onTheme, user, onLogout, pending }: {
             <Link
                 to={homeHref}
                 className="ms-brand"
-                aria-label={isAdmin ? 'الرئيسية — لوحة مسؤول النظام' : isTeacher ? 'الرئيسية — لوحة المعلم' : user ? 'الرئيسية — لوحة تقدمي' : 'الصفحة الرئيسية'}
+                aria-label={isAdmin ? 'الرئيسية — لوحة مسؤول النظام' : isStaff ? 'الرئيسية — متابعة الأداء' : isTeacher ? 'الرئيسية — لوحة المعلم' : user ? 'الرئيسية — لوحة تقدمي' : 'الصفحة الرئيسية'}
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             >
                 <span className="ms-brand__mark"><Logo size={38} /></span>
@@ -269,8 +270,12 @@ export function TopBar({ theme, onTheme, user, onLogout, pending }: {
 
             <nav className="ms-nav" aria-label="التنقل الرئيسي">
                 {user ? <>
-                    {isAdmin ? <>
+                    {isStaff ? <>
+                        <NavLink to="/performance" end>متابعة الأداء</NavLink>
+                        <NavLink to="/profile" end>بياناتي</NavLink>
+                    </> : isAdmin ? <>
                         <NavLink to="/admin" end>الحسابات</NavLink>
+                        <NavLink to="/performance" end>متابعة الأداء</NavLink>
                         <NavLink to="/profile" end>بياناتي</NavLink>
                     </> : <>
                         <NavLink to={isTeacher ? '/teacher' : '/student'} end>{isTeacher ? 'الرئيسية' : 'لوحة تقدمي'}</NavLink>

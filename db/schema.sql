@@ -7,8 +7,9 @@ create table if not exists users (
   name          text not null,
   email         text not null,
   password_hash text not null,
-  role          text not null check (role in ('student', 'teacher', 'admin')),
+  role          text not null check (role in ('student', 'teacher', 'admin', 'staff')),
   student_no    text,
+  academic_year integer check (academic_year between 1 and 4),
   group_name    text,
   title         text,
   department    text,
@@ -37,7 +38,8 @@ create table if not exists courses (
   name       text not null,
   code       text not null,
   teacher_id text not null references users(id) on delete restrict,
-  term       text not null
+  term       text not null,
+  academic_year integer check (academic_year between 1 and 4)
 );
 
 create table if not exists lessons (

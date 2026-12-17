@@ -143,8 +143,9 @@ begin
     end loop;
 exception when others then null;
 end $$;`);
+            // Four roles now: the administration («الإدارة») reads results without managing accounts.
             await query(`do $$ begin
-    alter table users add constraint users_role_check check (role in ('student', 'teacher', 'admin'));
+    alter table users add constraint users_role_check check (role in ('student', 'teacher', 'admin', 'staff'));
 exception when duplicate_object then null;
 end $$;`);
             await query("create unique index if not exists users_one_admin on users (role) where role = 'admin'");
@@ -339,7 +340,7 @@ export async function setupFirstAdmin(input: { name?: string; email: string; pas
     return { id, name: clean.name };
 }
 
-export async function loginAccount(email: string, password: string, role: 'student' | 'teacher' | 'admin') {
+export async function loginAccount(email: string, password: string, role: 'student' | 'teacher' | 'admin' | 'staff') {
     const { rows } = await query<any>('select * from users where lower(email) = lower($1)', [email.trim()]);
     const user = rows[0];
     if (!user || user.role !== role || !verifyPassword(password, user.password_hash)) {

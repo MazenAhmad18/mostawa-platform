@@ -48,8 +48,8 @@ export async function createSession(userId: string, userAgent: string | null): P
 }
 
 export type SessionUser = {
-    id: string; name: string; email: string; role: 'student' | 'teacher' | 'admin'; status: string;
-    student_no: string | null; group_name: string | null; title: string | null; department: string | null;
+    id: string; name: string; email: string; role: 'student' | 'teacher' | 'admin' | 'staff'; status: string;
+    student_no: string | null; academic_year: number | null; group_name: string | null; title: string | null; department: string | null;
     phone: string | null; photo: string | null;
 };
 

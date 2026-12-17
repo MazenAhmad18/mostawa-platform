@@ -1,4 +1,4 @@
-export type Role = 'student' | 'teacher' | 'admin';
+export type Role = 'student' | 'teacher' | 'admin' | 'staff';
 export type UserStatus = 'pending' | 'active' | 'rejected' | 'inactive';
 export type EnrollmentStatus = 'pending' | 'approved' | 'rejected';
 
@@ -8,6 +8,8 @@ export interface User {
     email: string;
     password: string;
     role: Role;
+    /** 1..4 — the year the student belongs to; drives the administration dashboard. */
+    academicYear?: number;
     studentNo?: string;
     group?: string;
     title?: string;
@@ -63,7 +65,7 @@ export interface Quiz {
 
 export interface Lesson { id: string; courseId: string; orderNo: number; title: string; durationMin: number }
 
-export interface Course { id: string; name: string; code: string; teacherId: string; term: string }
+export interface Course { id: string; name: string; code: string; teacherId: string; term: string; /** 1..4 — the year this course is taught in. */ academicYear?: number }
 
 export interface Answer {
     questionId: string;

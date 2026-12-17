@@ -15,6 +15,7 @@ function toUser(row: any): User {
         email: row.email,
         password: '',
         role: row.role,
+        academicYear: row.academic_year ?? undefined,
         studentNo: row.student_no ?? undefined,
         group: row.group_name ?? undefined,
         title: row.title ?? undefined,
@@ -31,6 +32,7 @@ export async function loadModel(): Promise<Model> {
     const users = (await query('select * from users order by created_at')).rows.map(toUser);
     const courses = (await query('select * from courses')).rows.map((row: any): Course => ({
         id: row.id, name: row.name, code: row.code, teacherId: row.teacher_id, term: row.term,
+        academicYear: row.academic_year ?? undefined,
     }));
     const lessons = (await query('select * from lessons order by order_no')).rows.map((row: any): Lesson => ({
         id: row.id, courseId: row.course_id, orderNo: row.order_no, title: row.title, durationMin: row.duration_min,
@@ -231,6 +233,24 @@ export function adminSnapshot(model: Model, adminId: string): Snapshot {
         announcementReads: [],
         sessionUserId: adminId,
         activeAttempt: null,
+    } as Snapshot;
+}
+
+/**
+ * The administration reads results only: the whole catalogue of students, courses and attempts,
+ * with nothing that belongs to one teacher's private workspace (announcements, open attempts).
+ * Account management stays with مسؤول النظام, so no account actions live behind this snapshot.
+ */
+export function staffSnapshot(model: Model, staffId: string): Snapshot {
+    return {
+        ...model,
+        announcements: [],
+        announcementReads: [],
+        sessionUserId: staffId,
+        activeAttempt: null,
+        lastAttemptId: null,
+        selectedStudentId: null,
+        editingQuizId: null,
     } as Snapshot;
 }
 

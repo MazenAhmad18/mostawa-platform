@@ -18,16 +18,28 @@ await exec(`
 `);
 
 const hash = hashPassword(DEMO_PASSWORD);
+// Demo data only (local PGlite). Each seeded student is spread across the four years so the
+// administration dashboard has something to group by; real accounts get their year from the
+// admin panel or the release migration.
+const studentIds = users.filter((user) => user.role === 'student').map((user) => user.id);
+const yearOf = new Map(studentIds.map((id, index) => [id, (index % 4) + 1]));
 for (const user of users) {
     await query(
-        `insert into users (id, name, email, password_hash, role, student_no, group_name, title, department, phone, status, photo, created_at)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-        [user.id, user.name, user.email.toLowerCase(), hash, user.role, user.studentNo ?? null, user.group ?? null,
+        `insert into users (id, name, email, password_hash, role, student_no, academic_year, group_name, title, department, phone, status, photo, created_at)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        [user.id, user.name, user.email.toLowerCase(), hash, user.role, user.studentNo ?? null,
+         user.role === 'student' ? yearOf.get(user.id) ?? null : null, user.group ?? null,
          user.title ?? null, user.department ?? null, user.phone ?? null, user.status, user.photo ?? null, user.createdAt]
     );
 }
-await query('insert into courses (id, name, code, teacher_id, term) values ($1,$2,$3,$4,$5)',
-    [course.id, course.name, course.code, course.teacherId, course.term]);
+// A local demonstration administration account: seeded here only, never on production.
+await query(
+    `insert into users (id, name, email, password_hash, role, status, title, created_at)
+     values ($1,$2,$3,$4,'staff','active',$5,$6)`,
+    ['u-staff-demo', 'إدارة الكلية', 'edara@mostawa.app', hash, 'إدارة', new Date().toISOString()]
+);
+await query('insert into courses (id, name, code, teacher_id, term, academic_year) values ($1,$2,$3,$4,$5,$6)',
+    [course.id, course.name, course.code, course.teacherId, course.term, 2]);
 for (const lesson of lessons) {
     await query('insert into lessons (id, course_id, order_no, title, duration_min) values ($1,$2,$3,$4,$5)',
         [lesson.id, lesson.courseId, lesson.orderNo, lesson.title, lesson.durationMin]);
