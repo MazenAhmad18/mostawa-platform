@@ -11,18 +11,20 @@ type Temp = { id: string; name: string; password: string } | null;
 
 const emptyDraft: AccountDraft = {
     role: 'student', name: '', email: '', password: '',
-    studentNo: '', group: '', phone: '', title: '', department: '',
+    studentNo: '', group: '', phone: '', title: '', department: '', academicYear: null,
 };
 
-const roleLabel = (role: string) => role === 'admin' ? 'مسؤول النظام' : role === 'teacher' ? 'معلم' : 'طالب';
+const YEAR_NAMES: Record<number, string> = { 1: 'السنة الأولى', 2: 'السنة الثانية', 3: 'السنة الثالثة', 4: 'السنة الرابعة' };
+
+const roleLabel = (role: string) => role === 'admin' ? 'مسؤول النظام' : role === 'staff' ? 'الإدارة' : role === 'teacher' ? 'معلم' : 'طالب';
 
 export function Admin() {
-    const { state, createAccount, deleteStudent, deleteTeacher, resetStudentPassword, setAccountActive, moveStudent, approve, reject, ready } = useStore();
+    const { state, createAccount, updateAccount, deleteStudent, deleteTeacher, resetStudentPassword, setAccountActive, moveStudent, approve, reject, ready } = useStore();
     const [notice, setNotice] = useState<Notice>(null);
     const [draft, setDraft] = useState<AccountDraft>(emptyDraft);
     const [draftErrors, setDraftErrors] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
-    const [filter, setFilter] = useState<'all' | 'teacher' | 'student'>('all');
+    const [filter, setFilter] = useState<'all' | 'teacher' | 'student' | 'staff'>('all');
     const [query, setQuery] = useState('');
     const [confirming, setConfirming] = useState<string | null>(null);
     const [rejecting, setRejecting] = useState<string | null>(null);
@@ -72,7 +74,7 @@ export function Admin() {
         setNotice(null);
     };
 
-    const switchRole = (role: 'teacher' | 'student') => {
+    const switchRole = (role: 'teacher' | 'student' | 'staff') => {
         setDraft((current) => ({ ...current, role }));
         setDraftErrors({});
         setNotice(null);
@@ -92,7 +94,9 @@ export function Admin() {
             tone: 'ok',
             text: draft.role === 'teacher'
                 ? `اتعمل حساب المعلم ${draft.name.trim()} — سلّمه البريد وكلمة المرور، وهو هيغيّرها أول دخول.`
-                : `اتعمل حساب الطالب ${draft.name.trim()} ومُفعّل في المقرر — سلّمه البريد وكلمة المرور، وهو هيغيّرها أول دخول.`,
+                : draft.role === 'staff'
+                    ? `اتعمل حساب الإدارة ${draft.name.trim()} — بيدخل من تبويب «الإدارة» ويشوف متابعة الأداء، ومش بيعمل حسابات.`
+                    : `اتعمل حساب الطالب ${draft.name.trim()} ومُفعّل في المقرر — سلّمه البريد وكلمة المرور، وهو هيغيّرها أول دخول.`,
         });
         setDraft({ ...emptyDraft, role: draft.role });
         setDraftErrors({});
@@ -188,11 +192,12 @@ export function Admin() {
             <div className="ms-card__head ms-card__head--wrap">
                 <div>
                     <h2 className="ms-h2">إضافة حساب</h2>
-                    <div className="ms-muted ms-small">انت الوحيد اللي بيعمل حسابات المعلمين والطلاب. الحساب بيتعمل مُفعّل، وصاحبه بيغيّر كلمة المرور أول دخول.</div>
+                    <div className="ms-muted ms-small">انت الوحيد اللي بيعمل حسابات المعلمين والطلاب والإدارة. الحساب بيتعمل مُفعّل، وصاحبه بيغيّر كلمة المرور أول دخول. حساب الإدارة بيشوف متابعة الأداء بس، ومش بيعمل حسابات ولا بيعدّل حاجة.</div>
                 </div>
                 <div className="ms-tabs" role="tablist">
                     <button type="button" role="tab" aria-selected={draft.role === 'student'} className={draft.role === 'student' ? 'is-active' : ''} onClick={() => switchRole('student')}>طالب</button>
                     <button type="button" role="tab" aria-selected={draft.role === 'teacher'} className={draft.role === 'teacher' ? 'is-active' : ''} onClick={() => switchRole('teacher')}>معلم</button>
+                    <button type="button" role="tab" aria-selected={draft.role === 'staff'} className={draft.role === 'staff' ? 'is-active' : ''} onClick={() => switchRole('staff')}>إدارة</button>
                 </div>
             </div>
 
@@ -229,6 +234,17 @@ export function Admin() {
                     <label className="ms-field">
                         <span>المجموعة (اختياري)</span>
                         <input value={draft.group} onChange={setField('group')} placeholder="مثال: مجموعة ٣" />
+                    </label>
+                    <label className="ms-field">
+                        <span>السنة الدراسية</span>
+                        <select className={draftErrors.academicYear ? 'is-error' : ''} value={draft.academicYear ?? ''} onChange={(event) => setDraft((current) => ({ ...current, academicYear: event.target.value ? Number(event.target.value) : null }))}>
+                            <option value="">لسه محددة</option>
+                            <option value="1">السنة الأولى</option>
+                            <option value="2">السنة الثانية</option>
+                            <option value="3">السنة الثالثة</option>
+                            <option value="4">السنة الرابعة</option>
+                        </select>
+                        {draftErrors.academicYear ? <em className="ms-error">{draftErrors.academicYear}</em> : null}
                     </label>
                 </> : <>
                     <label className="ms-field">
@@ -292,6 +308,7 @@ export function Admin() {
                     <button type="button" className={`ms-filter ${filter === 'all' ? 'is-active' : ''}`} onClick={() => setFilter('all')}>الكل</button>
                     <button type="button" className={`ms-filter ${filter === 'teacher' ? 'is-active' : ''}`} onClick={() => setFilter('teacher')}>المعلمون</button>
                     <button type="button" className={`ms-filter ${filter === 'student' ? 'is-active' : ''}`} onClick={() => setFilter('student')}>الطلاب</button>
+                    <button type="button" className={`ms-filter ${filter === 'staff' ? 'is-active' : ''}`} onClick={() => setFilter('staff')}>الإدارة</button>
                 </div>
             </div>
             <div className="ms-table-wrap">
@@ -314,8 +331,32 @@ export function Admin() {
                             </Pill></td>
                             <td className="ms-muted">
                                 {account.role === 'student'
-                                    ? `${account.studentNo ? `الرقم الجامعي ${account.studentNo} · ` : ''}مع ${teacherOf(account.id) || 'بدون معلم'}`
-                                    : account.role === 'teacher' ? (account.title || '—') : '—'}
+                                    ? <>
+                                        {`${account.studentNo ? `الرقم الجامعي ${account.studentNo} · ` : ''}مع ${teacherOf(account.id) || 'بدون معلم'}`}
+                                        <div style={{ marginTop: 6 }}>
+                                            <label className="ms-small" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                                <span>السنة الدراسية</span>
+                                                <select
+                                                    value={account.academicYear ?? ''}
+                                                    aria-label={`السنة الدراسية لـ${account.name}`}
+                                                    onChange={(event) => {
+                                                        const value = event.target.value ? Number(event.target.value) : null;
+                                                        void updateAccount({ accountId: account.id, academicYear: value }).then((result) => {
+                                                            setNotice(result.ok
+                                                                ? { tone: 'ok', text: value ? `السنة الدراسية لـ${account.name} بقت ${YEAR_NAMES[value]}.` : `اتشالت السنة الدراسية من ${account.name}.` }
+                                                                : { tone: 'bad', text: result.error || 'مش قادرين نحفظ السنة.' });
+                                                        });
+                                                    }}>
+                                                    <option value="">لسه محددة</option>
+                                                    <option value="1">السنة الأولى</option>
+                                                    <option value="2">السنة الثانية</option>
+                                                    <option value="3">السنة الثالثة</option>
+                                                    <option value="4">السنة الرابعة</option>
+                                                </select>
+                                            </label>
+                                        </div>
+                                    </>
+                                    : account.role === 'teacher' ? (account.title || '—') : account.role === 'staff' ? 'متابعة الأداء' : '—'}
                             </td>
                             <td>
                                 {account.id === me.id ? <span className="ms-muted ms-small">حسابك</span>
@@ -330,7 +371,9 @@ export function Admin() {
                                     : confirming === account.id ? <span className="ms-confirm-row">
                                         <span className="ms-muted ms-small">{account.role === 'teacher'
                                             ? `حذف حساب المعلم ${account.name}؟ مقرره واختباراته ودروسه هيتشالوا معاه، ومش هينفع لو لسه عنده طلاب.`
-                                            : `حذف ${account.name}؟ هيخرج من المقرر وتتشال محاولاته ونتايجه نهائياً.`}</span>
+                                            : account.role === 'staff'
+                                                ? `حذف حساب الإدارة ${account.name}؟ الحساب هيتشال ومالوش أي أثر على المقررات أو الطلاب.`
+                                                : `حذف ${account.name}؟ هيخرج من المقرر وتتشال محاولاته ونتايجه نهائياً.`}</span>
                                         <button type="button" className="ms-btn ms-btn--danger ms-btn--xs" onClick={async () => {
                                             const result = account.role === 'teacher'
                                                 ? await deleteTeacher(account.id)
@@ -380,7 +423,7 @@ export function Admin() {
                                             onClick={() => { setNotice(null); setTemp(null); setMoving(account.id); setMoveTo(''); }}>
                                             <Icon name="users" size={14} /> نقل
                                         </button> : null}
-                                        {account.role === 'student' || account.role === 'teacher' ? <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs"
+                                        {account.role === 'student' || account.role === 'teacher' || account.role === 'staff' ? <button type="button" className="ms-btn ms-btn--ghost ms-btn--xs"
                                             aria-label={`حذف ${account.name}`} title={`حذف ${account.name}`}
                                             onClick={() => { setNotice(null); setTemp(null); setConfirming(account.id); }}>
                                             <Icon name="trash" size={14} /> حذف

@@ -13,11 +13,12 @@ export async function POST(request: Request) {
         if (!user) throw new HttpError(401, 'لازم تسجّل دخول الأول');
         const body = await readBody<any>(request);
         const input: AccountInput = {
-            role: body.role === 'teacher' ? 'teacher' : 'student',
+            role: body.role === 'teacher' ? 'teacher' : body.role === 'staff' ? 'staff' : 'student',
             name: String(body.name || ''),
             email: String(body.email || ''),
             password: String(body.password || ''),
             studentNo: String(body.studentNo || ''),
+            academicYear: body.academicYear === undefined || body.academicYear === '' ? null : Number(body.academicYear),
             group: String(body.group || ''),
             phone: String(body.phone || ''),
             title: String(body.title || ''),

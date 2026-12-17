@@ -166,9 +166,11 @@ export async function adminExists(): Promise<boolean> {
 }
 
 export type AccountInput = {
-    role: 'teacher' | 'student';
+    role: 'teacher' | 'student' | 'staff';
     name: string; email: string; password: string;
     studentNo?: string; group?: string; phone?: string; title?: string; department?: string;
+    /** 1..4 for a student. Left empty when the admin has not decided it yet. */
+    academicYear?: number | null;
     /** Which teacher's class a new student joins. */
     teacherId?: string;
 };
@@ -176,7 +178,7 @@ export type AccountInput = {
 const invalid = (field: string, message: string) => new HttpError(422, message, 'validation', { errors: { [field]: message } });
 
 function cleanAccount(model: Model, input: AccountInput) {
-    const role = input.role === 'teacher' ? 'teacher' : 'student';
+    const role = input.role === 'teacher' ? 'teacher' : input.role === 'staff' ? 'staff' : 'student';
     const name = String(input.name || '').trim();
     if (!name) throw invalid('name', 'الاسم مطلوب');
     if (name.replace(/\s/g, '').length < 3) throw invalid('name', 'الاسم لازم يكون ٣ أحرف على الأقل');
@@ -200,7 +202,15 @@ function cleanAccount(model: Model, input: AccountInput) {
     const phone = String(input.phone || '').trim();
     if (phone && !/^[0-9]{10,15}$/.test(phone)) throw invalid('phone', 'رقم الهاتف أرقام فقط، من ١٠ إلى ١٥ رقماً');
 
+    // The year is set by the admin, never inferred from the university number.
+    const yearRaw = input.academicYear === undefined || input.academicYear === null || String(input.academicYear) === ''
+        ? null : Number(input.academicYear);
+    if (yearRaw !== null && (!Number.isInteger(yearRaw) || yearRaw < 1 || yearRaw > 4)) {
+        throw invalid('academicYear', 'السنة الدراسية من ١ إلى ٤');
+    }
+
     return {
+        academicYear: role === 'student' ? yearRaw : null,
         role, name, email, password, phone: phone || null,
         studentNo: role === 'student' ? studentNo : null,
         group: role === 'student' ? (String(input.group || '').trim() || null) : null,
@@ -226,12 +236,17 @@ export async function createAccount(user: SessionUser, input: AccountInput) {
         const teacher = input.teacherId ? teachers.find((item) => item.id === input.teacherId) : teachers[0];
         if (!teacher) throw new HttpError(409, 'مفيش معلم عليه مقرر يستقبل الطالب. اعمل حساب معلم ومقرره الأول.');
         await tx(async (q) => {
-            await q(`insert into users (id, name, email, password_hash, role, student_no, group_name, phone, status, must_change_password, created_at)
-                     values ($1,$2,$3,$4,'student',$5,$6,$7,'active',true,$8)`,
-                [id, clean.name, clean.email, hashPassword(clean.password), clean.studentNo, clean.group, clean.phone, now]);
+            await q(`insert into users (id, name, email, password_hash, role, student_no, academic_year, group_name, phone, status, must_change_password, created_at)
+                     values ($1,$2,$3,$4,'student',$5,$6,$7,$8,'active',true,$9)`,
+                [id, clean.name, clean.email, hashPassword(clean.password), clean.studentNo, clean.academicYear, clean.group, clean.phone, now]);
             await q(`insert into enrollments (id, student_id, course_id, status, requested_at, decided_at, decided_by)
                      values ($1,$2,$3,'approved',$4,$4,$5)`, [newId('e'), id, teacher.courseId, now, user.name]);
         });
+    } else if (clean.role === 'staff') {
+        // Administration: reads the performance dashboard, manages nothing. Provisioned only here.
+        await query(`insert into users (id, name, email, password_hash, role, title, department, phone, status, must_change_password, created_at)
+                     values ($1,$2,$3,$4,'staff',$5,$6,$7,'active',true,$8)`,
+            [id, clean.name, clean.email, hashPassword(clean.password), clean.title, clean.department, clean.phone, now]);
     } else {
         await tx(async (q) => {
             await q(`insert into users (id, name, email, password_hash, role, title, department, phone, status, must_change_password, created_at)
@@ -251,6 +266,8 @@ export async function createAccount(user: SessionUser, input: AccountInput) {
 export type AccountEdit = {
     accountId: string; name?: string; email?: string;
     studentNo?: string; group?: string; title?: string; department?: string;
+    /** 1..4, or null to clear it. Assigned by the admin; the dashboard never guesses it. */
+    academicYear?: number | null;
 };
 
 /**
@@ -260,19 +277,26 @@ export type AccountEdit = {
  */
 export async function updateAccount(user: SessionUser, input: AccountEdit) {
     if (user.role !== 'admin') throw new HttpError(403, 'تعديل الحسابات لمسؤول النظام فقط');
+    if (input.academicYear !== undefined && input.academicYear !== null) {
+        const year = Number(input.academicYear);
+        if (!Number.isInteger(year) || year < 1 || year > 4) throw new HttpError(422, 'السنة الدراسية من ١ إلى ٤', 'validation', { errors: { academicYear: 'السنة الدراسية من ١ إلى ٤' } });
+    }
     const target = (await query<any>(
         'select id, name, role, email, student_no, group_name, title, department from users where id = $1',
         [input.accountId])).rows[0];
     if (!target) throw new HttpError(404, 'الحساب مش موجود');
     if (target.role === 'admin') throw new HttpError(403, 'بيانات حساب مسؤول النظام بتتعدل من صفحة بياناته');
 
-    const name = String(input.name ?? target.name).trim();
-    if (!name) throw invalid('name', 'الاسم مطلوب');
-    if (name.replace(/\s/g, '').length < 3) throw invalid('name', 'الاسم لازم يكون ٣ أحرف على الأقل');
-    if (!/^[\u0600-\u06FFa-zA-Z\s.\-']+$/.test(name)) throw invalid('name', 'الاسم حروف فقط بدون أرقام');
+    // A partial update (say, only the year) must not re-judge fields it was not asked to change.
+    const name = input.name === undefined ? target.name : String(input.name).trim();
+    if (input.name !== undefined) {
+        if (!name) throw invalid('name', 'الاسم مطلوب');
+        if (name.replace(/\s/g, '').length < 3) throw invalid('name', 'الاسم لازم يكون ٣ أحرف على الأقل');
+        if (!/^[\u0600-\u06FFa-zA-Z\s.\-']+$/.test(name)) throw invalid('name', 'الاسم حروف فقط بدون أرقام');
+    }
 
-    const email = String(input.email ?? target.email).trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid('email', 'صيغة البريد غير صحيحة');
+    const email = input.email === undefined ? target.email : String(input.email).trim().toLowerCase();
+    if (input.email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid('email', 'صيغة البريد غير صحيحة');
     const emailTaken = (await query('select id from users where lower(email) = $1 and id <> $2', [email, target.id])).rows[0];
     if (emailTaken) throw invalid('email', 'البريد ده مسجل بالفعل');
 
@@ -290,10 +314,17 @@ export async function updateAccount(user: SessionUser, input: AccountEdit) {
     const title = target.role === 'teacher' ? (String(input.title ?? target.title ?? '').trim() || null) : target.title;
     const department = target.role === 'teacher' ? (String(input.department ?? target.department ?? '').trim() || null) : target.department;
 
-    await query('update users set name = $2, email = $3, student_no = $4, group_name = $5, title = $6, department = $7 where id = $1',
-        [target.id, name, email, studentNo, group, title, department]);
-    await audit(user.id, 'account_update', { accountId: target.id, email });
-    return { id: target.id, name, email, studentNo, group };
+    // Only a student carries a year, and only the admin sets it.
+    const year = target.role === 'student'
+        ? (input.academicYear === undefined
+            ? ((await query<any>('select academic_year from users where id = $1', [target.id])).rows[0]?.academic_year ?? null)
+            : (input.academicYear === null ? null : Number(input.academicYear)))
+        : null;
+
+    await query('update users set name = $2, email = $3, student_no = $4, group_name = $5, title = $6, department = $7, academic_year = $8 where id = $1',
+        [target.id, name, email, studentNo, group, title, department, year]);
+    await audit(user.id, 'account_update', { accountId: target.id, email, academicYear: year });
+    return { id: target.id, name, email, studentNo, group, academicYear: year };
 }
 
 /**
@@ -834,11 +865,29 @@ export async function resetStudentPassword(user: SessionUser, studentId: string)
     return { password, name: target.name };
 }
 
+/**
+ * Removing an administration account. Staff own no course and no attempt, so nothing else is
+ * touched; this exists so an account created by mistake can be taken back.
+ */
+export async function deleteStaff(user: SessionUser, staffId: string) {
+    if (user.role !== 'admin') throw new HttpError(403, 'حذف حسابات الإدارة لمسؤول النظام فقط');
+    const target = (await query<{ id: string; name: string; role: string }>(
+        'select id, name, role from users where id = $1', [staffId])).rows[0];
+    if (!target) throw new HttpError(404, 'الحساب مش موجود');
+    if (target.role !== 'staff') throw new HttpError(400, 'الحساب ده مش حساب إدارة');
+    await query('delete from users where id = $1', [staffId]);
+    await audit(user.id, 'staff_delete', { staffId, name: target.name });
+    return { name: target.name };
+}
+
 export async function deleteStudent(user: SessionUser, studentId: string) {
     if (user.role !== 'admin') throw new HttpError(403, 'حذف الطلاب بقى عند مسؤول النظام');
     const target = (await query<{ id: string; name: string; role: string }>(
         'select id, name, role from users where id = $1', [studentId])).rows[0];
     if (!target) throw new HttpError(404, 'الطالب مش موجود');
+    // An administration account is removed through the same row action, but it owns no course and
+    // no attempt, so nothing cascades with it.
+    if (target.role === 'staff') return deleteStaff(user, studentId);
     if (target.role !== 'student') throw new HttpError(403, 'مينفعش تحذف حساب معلم');
 
     // The student's enrollment, attempts, answers, overrides and sessions go with the account

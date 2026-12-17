@@ -48,9 +48,15 @@ export function Performance() {
 
         const courseOf = (id: string) => courses.find((course) => course.id === id);
 
-        const courseResult = (courseIdValue: string): CourseResult => {
+        // A course can be taught to more than one year. When a year is selected every number on the
+        // course card and its student table is scoped to that year's students, so a year card that
+        // says two students can never open a course claiming five.
+        const courseResult = (courseIdValue: string, onlyYear?: number | null): CourseResult => {
             const course = courseOf(courseIdValue);
-            const enrolled = approved.filter((item) => item.courseId === courseIdValue).map((item) => item.studentId);
+            const enrolled = approved
+                .filter((item) => item.courseId === courseIdValue)
+                .map((item) => item.studentId)
+                .filter((id) => !onlyYear || (byId.get(id)?.academicYear ?? 0) === onlyYear);
             const quizIds = new Set((quizzesByCourse.get(courseIdValue) || []).map((quiz) => quiz.id));
             const averages: number[] = [];
             let attempted = 0;
@@ -132,12 +138,15 @@ export function Performance() {
     }
 
     const activeYear = year ?? data.years.find((item) => item.students > 0)?.year ?? 1;
-    const yearCourses = data.years.find((item) => item.year === activeYear)?.courseIds.map(data.courseResult) || [];
+    const yearCourses = (data.years.find((item) => item.year === activeYear)?.courseIds || []).map((id) => data.courseResult(id, activeYear));
     const activeCourse = courseId && yearCourses.some((item) => item.courseId === courseId) ? courseId : yearCourses[0]?.courseId;
-    const courseRow = activeCourse ? data.courseResult(activeCourse) : null;
+    const courseRow = activeCourse ? data.courseResult(activeCourse, activeYear) : null;
     const courseQuizzes = activeCourse ? (data.quizzesByCourse.get(activeCourse) || []) : [];
     const courseStudents = activeCourse
-        ? data.approved.filter((item) => item.courseId === activeCourse).map((item) => data.byId.get(item.studentId)).filter(Boolean)
+        ? data.approved
+            .filter((item) => item.courseId === activeCourse)
+            .map((item) => data.byId.get(item.studentId))
+            .filter((item) => item && (item.academicYear ?? 0) === activeYear)
         : [];
     const student = studentId ? data.byId.get(studentId) : null;
 

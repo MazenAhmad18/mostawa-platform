@@ -23,7 +23,19 @@ const hash = hashPassword(DEMO_PASSWORD);
 // admin panel or the release migration.
 const studentIds = users.filter((user) => user.role === 'student').map((user) => user.id);
 const yearOf = new Map(studentIds.map((id, index) => [id, (index % 4) + 1]));
+// Demo fixtures carry visibly fictional identities: a real-looking name and university number in a
+// screenshot can be mistaken for a real student, so the seed uses «عرض» labels and example.test mail.
+let studentSeq = 0;
+const identity = (user) => {
+    if (user.role === 'teacher') return { name: 'أ. معلم عرض', email: 'teacher@example.test', studentNo: null };
+    studentSeq += 1;
+    const n = String(studentSeq).padStart(2, '0');
+    const arabic = String(studentSeq).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+    return { name: `طالب عرض ${arabic}`, email: `student${n}@example.test`, studentNo: `9000${n}` };
+};
 for (const user of users) {
+    const shown = identity(user);
+    user.name = shown.name; user.email = shown.email; user.studentNo = shown.studentNo;
     await query(
         `insert into users (id, name, email, password_hash, role, student_no, academic_year, group_name, title, department, phone, status, photo, created_at)
          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
@@ -36,7 +48,7 @@ for (const user of users) {
 await query(
     `insert into users (id, name, email, password_hash, role, status, title, created_at)
      values ($1,$2,$3,$4,'staff','active',$5,$6)`,
-    ['u-staff-demo', 'إدارة الكلية', 'edara@mostawa.app', hash, 'إدارة', new Date().toISOString()]
+    ['u-staff-demo', 'إدارة عرض', 'staff@example.test', hash, 'إدارة', new Date().toISOString()]
 );
 await query('insert into courses (id, name, code, teacher_id, term, academic_year) values ($1,$2,$3,$4,$5,$6)',
     [course.id, course.name, course.code, course.teacherId, course.term, 2]);

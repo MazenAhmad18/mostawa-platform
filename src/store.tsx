@@ -12,10 +12,12 @@ const emptyState: AppState = {
 type LoginResult = { ok: boolean; error?: string; status?: 'pending' | 'rejected' };
 
 export type AccountDraft = {
-    role: 'teacher' | 'student';
+    role: 'teacher' | 'student' | 'staff';
     name: string; email: string; password: string;
     studentNo?: string; group?: string; phone?: string; title?: string; department?: string;
     teacherId?: string;
+    /** 1..4, set by the admin for a student. */
+    academicYear?: number | null;
 };
 
 export type Store = {
@@ -45,8 +47,10 @@ export type Store = {
     deleteStudent: (studentId: string) => Promise<{ ok: boolean; error?: string }>;
     /** مسؤول النظام: deletes a teacher account, refused while his course still has students. */
     deleteTeacher: (teacherId: string) => Promise<{ ok: boolean; error?: string }>;
-    /** مسؤول النظام: creates the teacher and student accounts. */
+    /** مسؤول النظام: creates the teacher, student and administration accounts. */
     createAccount: (input: AccountDraft) => Promise<{ ok: boolean; error?: string; errors?: Record<string, string> }>;
+    /** مسؤول النظام: corrects an account, including which year a student is in. */
+    updateAccount: (input: { accountId: string; academicYear?: number | null }) => Promise<{ ok: boolean; error?: string }>;
     /** First run only: creates the one admin account when none exists yet. */
     setupAdmin: (input: { name: string; email: string; password: string }) => Promise<{ ok: boolean; error?: string; errors?: Record<string, string> }>;
     /** Stops or restarts a teacher or student account. */
@@ -330,6 +334,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             } catch (failure) {
                 const payload = (failure as any).payload || {};
                 return { ok: false, error: (failure as Error).message, errors: payload.errors };
+            }
+        },
+        updateAccount: async (input) => {
+            try {
+                await call('/api/admin/accounts/update', input);
+                await refresh();
+                return { ok: true };
+            } catch (failure) {
+                return { ok: false, error: (failure as Error).message };
             }
         },
         setupAdmin: async (input) => {
