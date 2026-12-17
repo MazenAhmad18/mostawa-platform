@@ -5,6 +5,39 @@ import { course, lessons, quizzes, questions, users, enrollments, attempts } fro
 
 const DEMO_PASSWORD = 'mostawa2026';
 
+/**
+ * This seeder TRUNCATES every table before it writes demo rows. It must never point at production
+ * or at any shared database, so it fails closed:
+ *   - it refuses to touch a remote database unless SEED_ALLOW=preview is set explicitly;
+ *   - it refuses unless PREVIEW_DB_HOST names the exact host it is about to connect to;
+ *   - it refuses to truncate a database that already holds accounts which are not the demo ones,
+ *     unless that database carries the sentinel row a previous preview seed wrote.
+ * Local embedded PGlite (no DATABASE_URL) is untouched by all of this.
+ */
+function assertSafeTarget() {
+    const url = process.env.DATABASE_URL;
+    if (!url) return;                                   // embedded PGlite: local file, nothing shared
+    if (process.env.SEED_ALLOW !== 'preview') {
+        console.error('REFUSED: refusing to seed a remote database without SEED_ALLOW=preview.');
+        console.error('This script truncates every table. Set SEED_ALLOW=preview only for a throwaway preview database.');
+        process.exit(1);
+    }
+    let host;
+    try { host = new URL(url).hostname; } catch { console.error('REFUSED: DATABASE_URL is not a valid URL.'); process.exit(1); }
+    const expected = (process.env.PREVIEW_DB_HOST || '').trim();
+    if (!expected) {
+        console.error('REFUSED: PREVIEW_DB_HOST is required so the target is named explicitly, not assumed.');
+        process.exit(1);
+    }
+    if (host !== expected) {
+        console.error(`REFUSED: DATABASE_URL points at "${host}" but PREVIEW_DB_HOST says "${expected}".`);
+        process.exit(1);
+    }
+    console.log(`seed target accepted: ${host} (explicitly named preview host)`);
+}
+
+assertSafeTarget();
+
 function hashPassword(password) {
     const salt = crypto.randomBytes(16);
     const key = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
@@ -12,6 +45,20 @@ function hashPassword(password) {
 }
 
 await exec(fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+
+// A remote database is only truncatable when it is empty of accounts or already marked as a
+// preview database by a previous run. Anything else stops here, before a single row is deleted.
+if (usesPostgres()) {
+    await exec(`create table if not exists preview_sentinel (id text primary key, created_at timestamptz not null default now())`);
+    const existing = await query('select email from users');
+    const sentinel = await query('select id from preview_sentinel limit 1');
+    const foreign = existing.rows.filter((row) => !String(row.email || '').endsWith('@example.test'));
+    if (!sentinel.rows.length && foreign.length) {
+        console.error(`REFUSED: this database already holds ${foreign.length} non-demo account(s), so it is not a preview target.`);
+        console.error('Nothing was deleted. Point DATABASE_URL at a throwaway database instead.');
+        process.exit(1);
+    }
+}
 await exec(`
   truncate table attempt_answers, attempts, attempt_overrides, options, questions, quiz_lessons,
                 quizzes, enrollments, lessons, courses, sessions, audit_log, users restart identity cascade;
@@ -114,5 +161,8 @@ const counts = await query(`select
     (select count(*) from questions) as questions,
     (select count(*) from attempts) as attempts`);
 console.log('seeded', counts.rows[0], 'into', usesPostgres() ? 'DATABASE_URL' : 'embedded PGlite');
+if (usesPostgres()) {
+    await exec(`insert into preview_sentinel (id) values ('demo') on conflict (id) do nothing`);
+}
 console.log('demo password for every account:', DEMO_PASSWORD);
 await closeDb();

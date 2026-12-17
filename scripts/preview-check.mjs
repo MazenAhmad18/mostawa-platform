@@ -20,6 +20,16 @@ const attempt = async (path, cookie) => {
 const checks = [];
 const record = (name, pass, detail) => checks.push({ name, pass, detail });
 
+// A preview URL must refuse a stranger. Vercel previews are publicly reachable unless the project
+// has protection turned on, so this is checked, not assumed: with EXPECT_PROTECTED=1 the probe has
+// to come back 401/403, and a 200 fails the run.
+const anonymous = await fetch(BASE, { redirect: 'manual' });
+if (process.env.EXPECT_PROTECTED === '1') {
+    record('preview refuses an anonymous visitor', anonymous.status === 401 || anonymous.status === 403, anonymous.status);
+} else {
+    console.log(`info: anonymous request to ${BASE} returned ${anonymous.status} (set EXPECT_PROTECTED=1 to require a refusal)`);
+}
+
 const staff = await login('staff', 'staff@example.test');
 record('staff can sign in', staff.status === 200, staff.status);
 const staffState = await boot(staff.cookie);
