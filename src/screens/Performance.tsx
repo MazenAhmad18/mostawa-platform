@@ -65,12 +65,14 @@ export function Performance() {
     const yearCourses = view.courses.filter((item) => item.year === activeYear);
     const activeCourse = courseId && yearCourses.some((item) => item.courseId === courseId) ? courseId : yearCourses[0]?.courseId;
     const courseRow = activeCourse ? yearCourses.find((item) => item.courseId === activeCourse) || null : null;
-    const courseUnits = activeCourse ? view.units.filter((item) => item.courseId === activeCourse).sort((a, b) => a.orderNo - b.orderNo) : [];
+    const courseUnits = activeCourse
+        ? view.units.filter((item) => item.courseId === activeCourse && item.year === activeYear).sort((a, b) => a.orderNo - b.orderNo)
+        : [];
     const courseStudents = activeCourse
         ? view.students.filter((item) => item.year === activeYear && item.courses.some((course) => course.courseId === activeCourse))
         : [];
     const student = studentId ? view.students.find((item) => item.id === studentId) || null : null;
-    const hardestForCourse = activeCourse ? view.hardest.filter((item) => item.courseId === activeCourse) : [];
+    const hardestForCourse = activeCourse ? view.hardest.filter((item) => item.courseId === activeCourse && item.year === activeYear) : [];
 
     return <div className="ms-page ms-perf">
         <div className="ms-perf__head">

@@ -11,12 +11,12 @@ export type PerfCourseRow = {
     students: number; attempted: number; average: number | null; passRate: number | null;
 };
 export type PerfUnitRow = {
-    quizId: string; courseId: string; orderNo: number; title: string;
+    quizId: string; courseId: string; orderNo: number; title: string; year: number | null;
     average: number | null; passRate: number | null;
 };
 export type PerfStudentCourse = { courseId: string; courseName: string; average: number | null; passed: number; total: number };
 export type PerfStudentRow = { id: string; name: string; studentNo: string; year: number | null; courses: PerfStudentCourse[] };
-export type PerfHardQuestion = { courseId: string; text: string; topic: string; unit: string; wrong: number; total: number; rate: number };
+export type PerfHardQuestion = { courseId: string; year: number | null; text: string; topic: string; unit: string; wrong: number; total: number; rate: number };
 export type PerfYearRow = { year: number; students: number; average: number | null; passRate: number | null; courseIds: string[] };
 export type PerfView = {
     years: PerfYearRow[];
@@ -122,18 +122,26 @@ export function buildPerformanceView(state: AppState): PerfView {
         for (const year of Array.from(seen)) courseRows.push(courseRow(course.id, year));
     }
 
+    // Unit and question figures are per year, so a year card never shows another year's numbers.
+    const yearBuckets: (number | null)[] = [1, 2, 3, 4, null];
     const units: PerfUnitRow[] = [];
     for (const quiz of quizzes) {
-        const scores = Array.from(best.entries()).filter(([key]) => key.endsWith('|' + quiz.id)).map(([, value]) => value);
-        const pass = scores.filter((value) => value >= (quiz.passScore ?? 50)).length;
-        units.push({
-            quizId: quiz.id,
-            courseId: quiz.courseId,
-            orderNo: quiz.orderNo,
-            title: quiz.title,
-            average: mean(scores),
-            passRate: scores.length ? (pass / scores.length) * 100 : null,
-        });
+        for (const bucket of yearBuckets) {
+            const scores = Array.from(best.entries())
+                .filter(([key]) => key.endsWith('|' + quiz.id) && yearOf(key.split('|')[0]) === bucket)
+                .map(([, value]) => value);
+            if (!scores.length && bucket !== null) continue;
+            const pass = scores.filter((value) => value >= (quiz.passScore ?? 50)).length;
+            units.push({
+                quizId: quiz.id,
+                courseId: quiz.courseId,
+                orderNo: quiz.orderNo,
+                title: quiz.title,
+                year: bucket,
+                average: mean(scores),
+                passRate: scores.length ? (pass / scores.length) * 100 : null,
+            });
+        }
     }
 
     const studentRows: PerfStudentRow[] = students.map((item) => {
@@ -166,9 +174,11 @@ export function buildPerformanceView(state: AppState): PerfView {
         const quiz = quizzes.find((item) => item.id === attempt.quizId);
         for (const answer of attempt.answers || []) {
             if (!answer.questionId) continue;
-            const key = attempt.quizId + '|' + answer.questionId;
+            const bucket = yearOf(attempt.studentId);
+            const key = attempt.quizId + '|' + answer.questionId + '|' + String(bucket);
             const entry = questionStats.get(key) || {
                 courseId: quiz?.courseId || '',
+                year: bucket,
                 text: answer.questionText || 'سؤال',
                 topic: answer.topic || '',
                 unit: quiz ? 'الوحدة ' + String(quiz.orderNo) : '',
@@ -185,9 +195,10 @@ export function buildPerformanceView(state: AppState): PerfView {
     const perCourse = new Map<string, PerfHardQuestion[]>();
     for (const entry of questionStats.values()) {
         entry.rate = entry.total ? (entry.wrong / entry.total) * 100 : 0;
-        const list = perCourse.get(entry.courseId) || [];
+        const groupKey = entry.courseId + '|' + String(entry.year);
+        const list = perCourse.get(groupKey) || [];
         list.push(entry);
-        perCourse.set(entry.courseId, list);
+        perCourse.set(groupKey, list);
     }
     for (const list of perCourse.values()) {
         list.sort((a, b) => b.rate - a.rate);
