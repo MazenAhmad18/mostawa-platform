@@ -234,9 +234,6 @@ export function adminSnapshot(model: Model, adminId: string): Snapshot {
         announcementReads: [],
         sessionUserId: adminId,
         activeAttempt: null,
-        // The dashboard's numbers are derived here, from the full model, because the administrator's
-        // snapshot deliberately carries no quizzes or attempts.
-        staffReport: buildPerformanceView(model as unknown as AppState),
     } as Snapshot;
 }
 
