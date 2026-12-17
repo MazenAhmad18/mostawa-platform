@@ -148,6 +148,10 @@ end $$;`);
     alter table users add constraint users_role_check check (role in ('student', 'teacher', 'admin', 'staff'));
 exception when duplicate_object then null;
 end $$;`);
+            // Columns the administration dashboard needs. Added here as well as in the migration
+            // file, so a plain deploy brings the schema with it and no manual SQL is required.
+            await query('alter table users add column if not exists academic_year integer');
+            await query('alter table courses add column if not exists academic_year integer');
             await query("create unique index if not exists users_one_admin on users (role) where role = 'admin'");
             await query(`do $$ begin
     alter table users drop constraint if exists users_status_check;
@@ -277,6 +281,7 @@ export type AccountEdit = {
  */
 export async function updateAccount(user: SessionUser, input: AccountEdit) {
     if (user.role !== 'admin') throw new HttpError(403, 'تعديل الحسابات لمسؤول النظام فقط');
+    await ensureAdminSchema();
     if (input.academicYear !== undefined && input.academicYear !== null) {
         const year = Number(input.academicYear);
         if (!Number.isInteger(year) || year < 1 || year > 4) throw new HttpError(422, 'السنة الدراسية من ١ إلى ٤', 'validation', { errors: { academicYear: 'السنة الدراسية من ١ إلى ٤' } });
