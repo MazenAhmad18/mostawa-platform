@@ -4,6 +4,7 @@ import { Link } from '../../components/nav';
 import { useStore } from '../store';
 import { toAr, pct } from '../logic';
 import { buildPerformanceView } from '../../lib/performance';
+import { demoView } from '../../lib/performance-demo';
 import type { PerfView } from '../../lib/performance';
 
 const YEAR_LABEL: Record<number, string> = { 1: 'السنة الأولى', 2: 'السنة الثانية', 3: 'السنة الثالثة', 4: 'السنة الرابعة' };
@@ -11,6 +12,16 @@ const YEAR_LABEL: Record<number, string> = { 1: 'السنة الأولى', 2: '�
 export function Performance() {
     const { state, ready } = useStore();
     const [year, setYear] = useState<number | 'unassigned' | null>(null);
+    const [demo, setDemo] = useState(false);
+
+    // ?demo=1 swaps the whole data source for a fixed synthetic example. Nothing is fetched,
+    // written or mixed with the real figures, and the page says so at the top.
+    React.useEffect(() => {
+        const read = () => { try { setDemo(new URLSearchParams(window.location.search).get('demo') === '1'); } catch { setDemo(false); } };
+        read();
+        window.addEventListener('popstate', read);
+        return () => window.removeEventListener('popstate', read);
+    }, []);
     const [courseId, setCourseId] = useState<string | null>(null);
     const [studentId, setStudentId] = useState<string | null>(null);
 
@@ -22,9 +33,10 @@ export function Performance() {
     // account list, the quiz answer keys or individual answers. The system administrator has the
     // whole model, and the same function derives the same numbers from it.
     const view: PerfView = useMemo(() => {
+        if (demo) return demoView();
         if (state.staffReport) return state.staffReport;
         return buildPerformanceView(state);
-    }, [state]);
+    }, [state, demo]);
 
     if (!ready) return <div className="ms-page"><div className="ms-card"><p className="ms-muted">جارٍ التحميل…</p></div></div>;
 
@@ -46,7 +58,7 @@ export function Performance() {
     // Until the administrator records which year each student belongs to, the dashboard has no
     // year to group by. Rather than showing four empty cards it switches to a single all-students
     // view, so the courses and their results are still readable.
-    const yearless = view.years.every((item) => item.students === 0);
+    const yearless = !demo && view.years.every((item) => item.students === 0);
     const activeYear: number | null = year === 'unassigned' ? null
         : typeof year === 'number' ? year
             : yearless ? null : view.years.find((item) => item.students > 0)?.year ?? 1;
@@ -80,8 +92,18 @@ export function Performance() {
                 <div className="ms-perf__eyebrow">لوحة الإدارة · متابعة الأداء</div>
                 <h1 className="ms-h2">مستوى المقررات والطلاب</h1>
             </div>
-            {user.role === 'admin' ? <Link to="/admin" className="ms-btn ms-btn--outline">الحسابات</Link> : null}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {user.role === 'admin' ? <Link to="/admin" className="ms-btn ms-btn--outline">الحسابات</Link> : null}
+                {demo
+                    ? <a href="/performance" className="ms-btn ms-btn--outline">رجوع للبيانات الحقيقية</a>
+                    : <a href="/performance?demo=1" className="ms-btn ms-btn--ghost">شوف عرض توضيحي</a>}
+            </div>
         </div>
+
+        {demo ? <div className="ms-perf__demo">
+            <b>عرض توضيحي — بيانات وهمية</b>
+            <span> كل الأسماء والمقررات والاختبارات والدرجات في الصفحة دي مُختلقة للعرض بس. مفيش أي بيانات حقيقية، ومفيش أي حاجة بتتحفظ أو بتتبعت للسيرفر.</span>
+        </div> : null}
 
         <div className="ms-perf__sec">
             <h2>١ · السنة الدراسية</h2>

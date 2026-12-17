@@ -918,3 +918,8 @@ input:-webkit-autofill:active {
 
 .ms-perf__notice{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.8;color:var(--muted)}
 .ms-perf__notice b{color:var(--text);display:block;margin-bottom:4px}
+
+.ms-perf__demo{border:1px solid rgba(240,180,80,.5);background:rgba(240,180,80,.10);border-radius:14px;padding:12px 14px;margin-bottom:18px;font-size:13px;line-height:1.8}
+.ms-perf__demo b{color:var(--amber);display:block;margin-bottom:2px}
+.ms-btn--ghost{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+.ms-btn--ghost:hover{border-color:var(--mint);color:var(--mint)}
