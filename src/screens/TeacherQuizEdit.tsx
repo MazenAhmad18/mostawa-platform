@@ -56,6 +56,16 @@ export function TeacherQuizEdit() {
     const [errors, setErrors] = useState<string[]>([]);
     const [saved, setSaved] = useState(false);
 
+    // The id this form writes to. A brand-new quiz keeps one id for the whole session: the save
+    // used to mint a fresh id every time, so the second save (publish, timing, an edit) hit the
+    // unit-clash check against the quiz it had just created and the change was dropped.
+    const lastTarget = React.useRef<string | null>(editing?.id ?? null);
+    const [draftQuizId, setDraftQuizId] = useState<string>(() => editing?.id ?? nextId('qz'));
+    if ((editing?.id ?? null) !== lastTarget.current) {
+        lastTarget.current = editing?.id ?? null;
+        setDraftQuizId(editing?.id ?? nextId('qz'));
+    }
+
     // The quiz arrives from the server after the first render, so the fields above start
     // on their defaults. Fill the form once the quiz is really here, and again if the
     // teacher opens a different quiz — never over a form they are already editing.
@@ -159,7 +169,7 @@ export function TeacherQuizEdit() {
             setErrors(['مفيش مقرر مربوط بحسابك، فمش ممكن نحفظ اختبار. كلّم مسؤول النظام.']);
             return;
         }
-        const quizId = editing?.id ?? nextId('qz');
+        const quizId = editing?.id ?? draftQuizId;
         const quiz: Quiz = {
             id: quizId,
             courseId: editing?.courseId ?? myCourse!.id,
@@ -198,6 +208,9 @@ export function TeacherQuizEdit() {
         }
         setSaved(true);
         setErrors([]);
+        // A quiz that has just been created is now an existing one, so the next save in this
+        // same page updates it instead of trying to create it a second time.
+        if (!editing) selectQuizForEdit(quizId);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 

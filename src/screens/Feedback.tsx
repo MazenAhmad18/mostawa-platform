@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from '../../components/nav';
 import { useStore } from '../store';
 import {
-    attemptWeakPoints, formatDuration, lessonById, orderedQuizzes, pct, quizById, quizQuestions, studentAttempts, toAr,
+    allowedAttempts, attemptWeakPoints, formatDuration, lessonById, orderedQuizzes, pct, quizById, quizQuestions, studentAttempts, toAr,
 } from '../logic';
 import { Bar, Donut, Icon, Pill } from '../ui';
 
@@ -29,6 +29,11 @@ export function Feedback({ attemptId, reviewOnly = false }: { attemptId?: string
     const correct = reviewRowsCount(attempt, questions);
     const wrong = questions.length - correct;
     const weak = attemptWeakPoints(attempt, studentAttempts(state, attempt.studentId));
+    // How many attempts this student is allowed on this quiz, and how many are already used. The
+    // result page used to offer «أعد المحاولة» after the last one, and pressing it did nothing.
+    const attemptsUsed = studentAttempts(state, attempt.studentId, quiz.id).length;
+    const allowed = allowedAttempts(state, attempt.studentId, quiz.id);
+    const exhausted = !attempt.passed && attemptsUsed >= allowed;
     const wrongRows = questions
         .map((question) => ({ question, answer: attempt.answers.find((item) => item.questionId === question.id) }))
         .filter((row) => !row.answer || !row.answer.correct)
@@ -108,6 +113,11 @@ export function Feedback({ attemptId, reviewOnly = false }: { attemptId?: string
                         <span>{next ? `الاختبار التالي (${next.title}) يظل مقفولاً حتى تجتاز هذا الاختبار بدرجة ${toAr(quiz.passScore)}٪ على الأقل.` : `لازم تجتاز بدرجة ${toAr(quiz.passScore)}٪ لإكمال المقرر.`}</span>
                     </div>}
 
+                {exhausted ? <div className="ms-alert ms-alert--amber">
+                    <Icon name="lock" size={16} />
+                    <span>استنفدت المحاولات المسموحة ({toAr(allowed)}). راجع الدروس المطلوب مراجعتها وتواصل مع المعلم.</span>
+                </div> : null}
+
                 <div className="ms-result__actions">
                     {reviewOnly
                         ? <>
@@ -119,6 +129,7 @@ export function Feedback({ attemptId, reviewOnly = false }: { attemptId?: string
                                 ? next ? <Link to="/quiz" className="ms-btn ms-btn--primary" onClick={() => startQuiz(next.id)}>
                                     <Icon name="play" size={15} /> ابدأ الاختبار التالي
                                 </Link> : null
+                                : exhausted ? null
                                 : <Link to="/quiz" className="ms-btn ms-btn--primary" onClick={() => startQuiz(quiz.id)}>
                                     <Icon name="refresh" size={15} /> أعد المحاولة
                                 </Link>}
