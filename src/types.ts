@@ -129,6 +129,8 @@ export interface Announcement {
     readAt?: string;
 }
 
+import type { PerfView } from '@/lib/performance';
+
 export interface AppState {
     users: User[];
     /** The courses on the platform: one per teacher, each holding its own quizzes and students. */
@@ -147,4 +149,5 @@ export interface AppState {
     selectedStudentId: string | null;
     theme: 'dark' | 'light';
     notice: string | null;
+    staffReport?: PerfView;
 }

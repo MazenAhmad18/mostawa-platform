@@ -1,4 +1,5 @@
 import { query } from './db';
+import { buildPerformanceView } from './performance';
 import type {
     ActiveAttempt, Announcement, AppState, Attempt, AttemptOverride, Course, Enrollment, Lesson, Question, Quiz, User,
 } from '@/src/types';
@@ -233,6 +234,9 @@ export function adminSnapshot(model: Model, adminId: string): Snapshot {
         announcementReads: [],
         sessionUserId: adminId,
         activeAttempt: null,
+        // The dashboard's numbers are derived here, from the full model, because the administrator's
+        // snapshot deliberately carries no quizzes or attempts.
+        staffReport: buildPerformanceView(model as unknown as AppState),
     } as Snapshot;
 }
 
@@ -242,15 +246,28 @@ export function adminSnapshot(model: Model, adminId: string): Snapshot {
  * Account management stays with مسؤول النظام, so no account actions live behind this snapshot.
  */
 export function staffSnapshot(model: Model, staffId: string): Snapshot {
+    // The administration reads the performance dashboard and manages nothing. It gets the derived
+    // numbers, not the model: no account list, no quiz answer keys, no individual answers, and no
+    // other staff or administrator rows.
+    const self = model.users.find((user) => user.id === staffId);
     return {
-        ...model,
+        users: self ? [{ ...self, email: '' }] : [],
+        courses: [],
+        quizzes: [],
+        questions: [],
+        editingQuizId: null,
+        enrollments: [],
+        attempts: [],
+        attemptOverrides: [],
         announcements: [],
         announcementReads: [],
         sessionUserId: staffId,
         activeAttempt: null,
         lastAttemptId: null,
         selectedStudentId: null,
-        editingQuizId: null,
+        theme: 'dark',
+        notice: null,
+        staffReport: buildPerformanceView(model as unknown as AppState),
     } as Snapshot;
 }
 
