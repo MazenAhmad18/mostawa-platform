@@ -10,9 +10,10 @@ const YEAR_LABEL: Record<number, string> = { 1: 'السنة الأولى', 2: '�
 
 export function Performance() {
     const { state, ready } = useStore();
-    const [year, setYear] = useState<number | null>(null);
+    const [year, setYear] = useState<number | 'unassigned' | null>(null);
     const [courseId, setCourseId] = useState<string | null>(null);
     const [studentId, setStudentId] = useState<string | null>(null);
+
 
     const user = state.users.find((item) => item.id === state.sessionUserId);
     const allowed = user?.role === 'staff' || user?.role === 'admin';
@@ -42,7 +43,25 @@ export function Performance() {
         </div></div>;
     }
 
-    const activeYear = year ?? view.years.find((item) => item.students > 0)?.year ?? 1;
+    // Until the administrator records which year each student belongs to, the dashboard has no
+    // year to group by. Rather than showing four empty cards it switches to a single all-students
+    // view, so the courses and their results are still readable.
+    const yearless = view.years.every((item) => item.students === 0);
+    const activeYear: number | null = year === 'unassigned' ? null
+        : typeof year === 'number' ? year
+            : yearless ? null : view.years.find((item) => item.students > 0)?.year ?? 1;
+    const activeYearLabel = activeYear === null ? 'الطلاب اللي من غير سنة' : YEAR_LABEL[activeYear];
+    // Students with no recorded year are shown on their own card, never folded into a year.
+    const unassignedStudents = view.students.filter((item) => item.year === null);
+    const unassignedAverage = (() => {
+        const values = unassignedStudents
+            .map((item) => {
+                const scored = item.courses.map((course) => course.average).filter((value): value is number => value !== null);
+                return scored.length ? scored.reduce((a, b) => a + b, 0) / scored.length : null;
+            })
+            .filter((value): value is number => value !== null);
+        return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+    })();
     const yearCourses = view.courses.filter((item) => item.year === activeYear);
     const activeCourse = courseId && yearCourses.some((item) => item.courseId === courseId) ? courseId : yearCourses[0]?.courseId;
     const courseRow = activeCourse ? yearCourses.find((item) => item.courseId === activeCourse) || null : null;
@@ -65,8 +84,12 @@ export function Performance() {
         <div className="ms-perf__sec">
             <h2>١ · السنة الدراسية</h2>
             <p>اختار سنة تشوف مقرراتها ونتايجها. الأرقام محسوبة من محاولات الطلاب المسلّمة.</p>
+            {yearless ? <div className="ms-perf__notice">
+                <b>لسه مفيش سنة دراسية متسجّلة لأي طالب.</b> عشان كروت السنين تظهر، سجّل سنة كل طالب من صفحة «الحسابات».
+                لحد ما تعمل ده، الصفحة بتعرض مقررات الطلاب ونتايجهم كلهم مع بعض تحت.
+            </div> : null}
             <div className="ms-perf__grid">
-                {view.years.map((item) => {
+                {yearless ? null : view.years.map((item) => {
                     const weak = (item.average ?? 0) < 70;
                     return <button key={item.year} type="button"
                         className={'ms-perf__card' + (item.year === activeYear ? ' is-active' : '')}
@@ -77,15 +100,22 @@ export function Performance() {
                         <div className={'ms-perf__bar' + (weak ? ' is-weak' : '')}><i style={{ width: Math.max(2, Math.min(100, item.average ?? 0)) + '%' }} /></div>
                     </button>;
                 })}
+                {view.unassigned > 0 ? <button type="button"
+                    className={'ms-perf__card' + (activeYear === null ? ' is-active' : '')}
+                    onClick={() => { setYear('unassigned'); setCourseId(null); setStudentId(null); }}>
+                    <div className="ms-perf__label">من غير سنة دراسية · {toAr(view.unassigned)} طالب</div>
+                    <div className="ms-perf__big">{unassignedAverage === null ? '—' : pct(unassignedAverage)}</div>
+                    <div className="ms-perf__note">متوسط الدرجات · مش محسوبين في أي سنة</div>
+                </button> : null}
             </div>
-            {view.unassigned ? <p className="ms-muted ms-small" style={{ marginTop: 10 }}>
-                {toAr(view.unassigned)} طالب لسه من غير سنة دراسية، مش داخلين في المقارنة فوق.
+            {view.unassigned > 0 && !yearless ? <p className="ms-muted ms-small" style={{ marginTop: 10 }}>
+                {toAr(view.unassigned)} طالب لسه من غير سنة دراسية، بيتعرضوا في كارت لوحدهم ومش داخلين في حساب أي سنة.
             </p> : null}
         </div>
 
         <div className="ms-perf__sec">
             <h2>٢ · المقرر</h2>
-            <p>مقررات {YEAR_LABEL[activeYear]} — متوسط كل مقرر ونسبة اجتيازه.</p>
+            <p>{activeYear === null ? 'مقررات الطلاب اللي من غير سنة' : 'مقررات ' + activeYearLabel} — متوسط كل مقرر ونسبة اجتيازه.</p>
             {yearCourses.length === 0 ? <div className="ms-empty">مفيش مقررات مسجّلة للسنة دي لحد الآن.</div> : <>
                 <div className="ms-perf__grid">
                     {yearCourses.map((item) => (
