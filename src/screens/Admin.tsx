@@ -50,6 +50,7 @@ export function Admin() {
     const teachers = state.users.filter((user) => user.role === 'teacher');
     const students = state.users.filter((user) => user.role === 'student');
     const admins = state.users.filter((user) => user.role === 'admin');
+    const staff = state.users.filter((user) => user.role === 'staff');
     const draftTeacherId = draft.teacherId || teachers[0]?.id || '';
 
     // Which teacher a student belongs to, read through the enrollment and its course.
@@ -60,7 +61,7 @@ export function Admin() {
     };
 
     const needle = query.trim().toLowerCase();
-    const accounts = [...admins, ...teachers, ...students]
+    const accounts = [...admins, ...staff, ...teachers, ...students]
         .filter((user) => filter === 'all' || user.role === filter)
         .filter((user) => !needle
             || user.name.toLowerCase().includes(needle)
