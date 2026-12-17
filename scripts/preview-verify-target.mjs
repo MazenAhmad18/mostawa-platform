@@ -4,11 +4,14 @@
 import { query, usesPostgres, closeDb } from '../db/db.mjs';
 
 const url = process.env.DATABASE_URL;
-if (!url) { console.error('REFUSED: set DATABASE_URL to the database you are about to check.'); process.exit(1); }
 
-let host = '', database = '';
-try { const parsed = new URL(url); host = parsed.hostname; database = parsed.pathname.replace(/^\//, '') || '(default)'; }
-catch { console.error('REFUSED: DATABASE_URL is not a valid URL.'); process.exit(1); }
+// Without DATABASE_URL the app runs on the embedded PGlite file, which is local to this machine and
+// shared with nobody. That is the one target this script can report on without a URL.
+let host = 'embedded PGlite (no DATABASE_URL)', database = process.env.PGLITE_DIR || '.pglite';
+if (url) {
+    try { const parsed = new URL(url); host = parsed.hostname; database = parsed.pathname.replace(/^\//, '') || '(default)'; }
+    catch { console.error('REFUSED: DATABASE_URL is not a valid URL.'); process.exit(1); }
+}
 
 console.log(`target host: ${host}`);
 console.log(`target database: ${database}`);
