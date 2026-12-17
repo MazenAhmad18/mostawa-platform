@@ -205,7 +205,7 @@ export function Admin() {
                 <label className="ms-field">
                     <span>الاسم بالكامل</span>
                     <input className={draftErrors.name ? 'is-error' : ''} value={draft.name} onChange={setField('name')}
-                        placeholder={draft.role === 'teacher' ? 'اسم المعلم كما في السجلات' : 'اسم الطالب كما في السجلات'} />
+                        placeholder={draft.role === 'teacher' ? 'اسم المعلم كما في السجلات' : draft.role === 'staff' ? 'اسم مسؤول الإدارة كما في السجلات' : 'اسم الطالب كما في السجلات'} />
                     {draftErrors.name ? <em className="ms-error">{draftErrors.name}</em> : null}
                 </label>
                 <label className="ms-field">
@@ -265,7 +265,7 @@ export function Admin() {
 
             <div className="ms-admin-save__actions">
                 <button type="button" className="ms-btn ms-btn--primary" disabled={saving} onClick={submit}>
-                    <Icon name="plus" size={15} /> {saving ? 'جاري الإنشاء…' : draft.role === 'teacher' ? 'إنشاء حساب معلم' : 'إنشاء حساب طالب'}
+                    <Icon name="plus" size={15} /> {saving ? 'جاري الإنشاء…' : draft.role === 'teacher' ? 'إنشاء حساب معلم' : draft.role === 'staff' ? 'إنشاء حساب إدارة' : 'إنشاء حساب طالب'}
                 </button>
             </div>
         </section>

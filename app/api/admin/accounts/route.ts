@@ -18,7 +18,11 @@ export async function POST(request: Request) {
             email: String(body.email || ''),
             password: String(body.password || ''),
             studentNo: String(body.studentNo || ''),
-            academicYear: body.academicYear === undefined || body.academicYear === '' ? null : Number(body.academicYear),
+            // An admin or a teacher has no academic year, and the form sends `null` for it.
+            // Only a real value becomes a number; a missing one stays empty instead of turning into 0.
+            academicYear: body.academicYear === undefined || body.academicYear === null || body.academicYear === ''
+                ? null
+                : Number(body.academicYear),
             group: String(body.group || ''),
             phone: String(body.phone || ''),
             title: String(body.title || ''),
