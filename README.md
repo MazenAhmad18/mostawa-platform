@@ -1,3 +1,12 @@
+## Mostawa — Student Level Management System (نظام إدارة مستوى الطالب)
+
+An Arabic-first, exam-based learning platform. Students cannot move on to the next exam until they reach a minimum score, and they get feedback on their weak points. Teachers get a dashboard per student, control exam timers, post announcements, and export results.
+
+- **Live:** https://mostawa.vercel.app
+- **Stack:** Next.js + TypeScript · Supabase (Postgres) · Vercel · Android APK builds
+- **Arabic setup guide, database schema and demo accounts:** see the sections below.
+
+**License:** MIT
 # مستوى — Mostawa (المرحلة الثانية: منصة حقيقية)
 
 النسخة دي هي نفس واجهة الديمو اللي اتعملت واختُبرت (نفس الشاشات، نفس النصوص، نفس Cairo والألوان)، لكن كل حاجة بقت متخزنة في قاعدة بيانات حقيقية، والدخول بحسابات حقيقية بكلمات مرور مشفّرة، وكل قواعد المنصة بتتنفذ على السيرفر مش في المتصفح.
